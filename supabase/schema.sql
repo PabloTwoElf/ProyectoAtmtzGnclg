@@ -131,6 +131,23 @@ CREATE TRIGGER update_patients_updated_at
   FOR EACH ROW
   EXECUTE FUNCTION update_updated_at_column();
 
+-- Tabla de publicaciones (posts de redes sociales subidos por el admin)
+CREATE TABLE posts (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  image_path TEXT NOT NULL,      -- clave del objeto en Supabase Storage (bucket "posts")
+  image_url TEXT NOT NULL,       -- URL pública servida al frontend
+  caption VARCHAR(280),
+  is_active BOOLEAN DEFAULT true,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+CREATE INDEX idx_posts_active_created ON posts (is_active, created_at DESC);
+
+-- Bucket público de Storage para las imágenes de los posts
+INSERT INTO storage.buckets (id, name, public)
+VALUES ('posts', 'posts', true)
+ON CONFLICT (id) DO NOTHING;
+
 -- Datos iniciales de servicios
 INSERT INTO services (name, description, duration_minutes, price_usd) VALUES
   ('Consulta General', 'Consulta ginecológica completa', 30, 50.00),

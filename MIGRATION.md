@@ -90,6 +90,27 @@ Después de ejecutar la migración, verifica que:
 3. Los índices se crearon correctamente
 4. Los triggers funcionan correctamente
 
+## Migración: Publicaciones (Posts)
+
+Para habilitar la sección de publicaciones (posts subidos desde el panel `/admin`), ejecuta en el SQL Editor de Supabase:
+
+```sql
+CREATE TABLE IF NOT EXISTS posts (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  image_path TEXT NOT NULL,
+  image_url TEXT NOT NULL,
+  caption VARCHAR(280),
+  is_active BOOLEAN DEFAULT true,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_posts_active_created ON posts (is_active, created_at DESC);
+
+INSERT INTO storage.buckets (id, name, public)
+VALUES ('posts', 'posts', true)
+ON CONFLICT (id) DO NOTHING;
+```
+
 ## Notas Importantes
 
 - Si ya tienes datos en la tabla `appointments`, necesitarás migrarlos manualmente a la nueva estructura

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { LINKS, HOSPITAL, OFFICE_HOURS } from '../../constants/links';
 
 export default function ContactoPage() {
   return (
@@ -26,8 +27,8 @@ export default function ContactoPage() {
                 <div>
                   <h3 className="font-semibold mb-1">Dirección</h3>
                   <p className="text-gray-600">
-                    Av. Principal 123<br />
-                    Quito, Ecuador
+                    {HOSPITAL.name}, {HOSPITAL.office}<br />
+                    {HOSPITAL.street}, {HOSPITAL.city}
                   </p>
                 </div>
               </div>
@@ -41,8 +42,8 @@ export default function ContactoPage() {
                 <div>
                   <h3 className="font-semibold mb-1">Teléfono</h3>
                   <p className="text-gray-600">
-                    +593 2 123 4567<br />
-                    +593 99 999 9999
+                    +593 99 269 6599 (WhatsApp)<br />
+                    {HOSPITAL.phone} ({HOSPITAL.name})
                   </p>
                 </div>
               </div>
@@ -70,8 +71,11 @@ export default function ContactoPage() {
                 <div>
                   <h3 className="font-semibold mb-1">Horario</h3>
                   <p className="text-gray-600">
-                    Lunes a Viernes<br />
-                    9:00 AM - 6:00 PM
+                    {OFFICE_HOURS.map((slot) => (
+                      <span key={slot.days} className="block">
+                        {slot.days}: {slot.time}
+                      </span>
+                    ))}
                   </p>
                 </div>
               </div>

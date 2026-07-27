@@ -5,14 +5,14 @@ const AppointmentCTA = () => {
     return (
         <section id="contacto" className="py-24 relative overflow-hidden bg-[#6A4C93]">
             {/* Decorative Circles */}
-            <div className="absolute top-0 right-0 w-96 h-96 bg-white opacity-5 rounded-full -translate-y-1/2 translate-x-1/2 blur-3xl"></div>
-            <div className="absolute bottom-0 left-0 w-80 h-80 bg-[#F48FB1] opacity-10 rounded-full translate-y-1/2 -translate-x-1/2 blur-3xl"></div>
+            <div className="absolute top-0 right-0 w-96 h-96 bg-white opacity-5 blob-shape animate-blob -translate-y-1/2 translate-x-1/2 blur-3xl"></div>
+            <div className="absolute bottom-0 left-0 w-80 h-80 bg-[#F48FB1] opacity-10 blob-shape animate-blob translate-y-1/2 -translate-x-1/2 blur-3xl" style={{ animationDelay: '-4s' }}></div>
 
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 text-center">
+            <div className="section-container relative z-10 text-center">
 
-                <div className="mb-12 space-y-4">
-                    <h2 className="text-4xl md:text-5xl font-bold text-white mb-6">Agenda tu Cita Hoy</h2>
-                    <p className="text-xl text-[#E0D4FC] max-w-2xl mx-auto">
+                <div className="mb-12 space-y-4 max-w-2xl mx-auto">
+                    <h2 className="font-display text-4xl md:text-5xl font-semibold text-white mb-6 text-balance">Agenda tu Cita Hoy</h2>
+                    <p className="text-xl text-[#E0D4FC]">
                         Prioriza tu bienestar. Elige el medio que prefieras y nos pondremos en contacto contigo lo antes posible.
                     </p>
                 </div>

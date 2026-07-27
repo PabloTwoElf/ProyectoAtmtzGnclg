@@ -13,11 +13,11 @@ const Services = () => {
 
     return (
         <section id="servicios" className="py-24 bg-gray-50 relative">
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="section-container">
 
-                <div className="text-center mb-16 space-y-4">
-                    <span className="text-[#F48FB1] font-bold tracking-widest uppercase text-sm">Nuestros Servicios</span>
-                    <h2 className="text-4xl font-bold text-gray-900">Cuidado Integral Especializado</h2>
+                <div className="text-center max-w-2xl mx-auto mb-16 space-y-4">
+                    <span className="section-eyebrow justify-center text-[#F48FB1]">Nuestros Servicios</span>
+                    <h2 className="font-display text-4xl font-semibold text-gray-900 text-balance">Cuidado Integral Especializado</h2>
                     <div className="flex justify-center flex-wrap gap-4 mt-8">
                         {SERVICE_FILTERS.map((filter) => (
                             <button
@@ -34,9 +34,11 @@ const Services = () => {
                     </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 animate-fade-in-up">
+                <div className="flex flex-wrap justify-center gap-8 animate-fade-in-up">
                     {filteredServices.map((service, index) => (
-                        <ServiceCard key={index} {...service} />
+                        <div key={index} className="w-full sm:w-[calc(50%-1rem)] lg:w-[calc(33.333%-1.5rem)]">
+                            <ServiceCard {...service} />
+                        </div>
                     ))}
                 </div>
 

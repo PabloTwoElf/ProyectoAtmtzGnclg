@@ -4,12 +4,12 @@ import { Facebook, Instagram, Mail } from 'lucide-react';
 const Footer = () => {
     return (
         <footer className="bg-gray-900 text-white pt-24 pb-12">
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="section-container">
 
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-12 mb-16 border-b border-gray-800 pb-12">
 
                     <div className="space-y-6">
-                        <h3 className="text-2xl font-bold text-[#F48FB1]">Dr. Álex Criollo R.</h3>
+                        <h3 className="font-display text-2xl font-semibold text-[#F48FB1]">Dr. Álex Criollo R.</h3>
                         <p className="text-gray-400 leading-relaxed">
                             Cuidando tu salud femenina con experiencia, tecnología y empatía.
                         </p>

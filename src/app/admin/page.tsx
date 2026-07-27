@@ -23,6 +23,13 @@ interface DayStats {
   cancelled: number;
 }
 
+interface Post {
+  id: string;
+  image_url: string;
+  caption: string | null;
+  created_at: string;
+}
+
 export default function AdminPage() {
   const [apiKey, setApiKey] = useState('');
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -33,6 +40,13 @@ export default function AdminPage() {
   const [stats, setStats] = useState<DayStats | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  const [posts, setPosts] = useState<Post[]>([]);
+  const [postsLoading, setPostsLoading] = useState(false);
+  const [postFile, setPostFile] = useState<File | null>(null);
+  const [postCaption, setPostCaption] = useState('');
+  const [postUploading, setPostUploading] = useState(false);
+  const [postError, setPostError] = useState('');
 
   const authenticate = () => {
     if (apiKey.trim()) {
@@ -99,9 +113,85 @@ export default function AdminPage() {
     }
   };
 
+  const loadPosts = async () => {
+    setPostsLoading(true);
+    try {
+      const response = await fetch('/api/posts');
+      const data = await response.json();
+      setPosts(data.posts ?? []);
+    } catch {
+      setPosts([]);
+    } finally {
+      setPostsLoading(false);
+    }
+  };
+
+  const uploadPost = async () => {
+    if (!postFile) {
+      setPostError('Selecciona una imagen primero');
+      return;
+    }
+
+    setPostUploading(true);
+    setPostError('');
+
+    try {
+      const formData = new FormData();
+      formData.append('file', postFile);
+      if (postCaption.trim()) {
+        formData.append('caption', postCaption.trim());
+      }
+
+      const response = await fetch('/api/posts', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: formData,
+      });
+
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.error || 'Error al subir la publicación');
+      }
+
+      setPostFile(null);
+      setPostCaption('');
+      const fileInput = document.getElementById('post-file-input') as HTMLInputElement | null;
+      if (fileInput) fileInput.value = '';
+      loadPosts();
+    } catch (err: any) {
+      setPostError(err.message);
+    } finally {
+      setPostUploading(false);
+    }
+  };
+
+  const deletePost = async (postId: string) => {
+    if (!confirm('¿Eliminar esta publicación?')) return;
+
+    try {
+      const response = await fetch(`/api/posts/${postId}`, {
+        method: 'DELETE',
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error('Error al eliminar la publicación');
+      }
+
+      setPosts((prev) => prev.filter((p) => p.id !== postId));
+    } catch (err: any) {
+      alert(err.message);
+    }
+  };
+
   useEffect(() => {
     if (isAuthenticated) {
       loadDayData();
+      loadPosts();
     }
   }, [selectedDate, isAuthenticated]);
 
@@ -316,6 +406,75 @@ export default function AdminPage() {
               </tbody>
             </table>
           </div>
+        </div>
+
+        {/* Publicaciones */}
+        <div className="bg-white rounded-lg shadow p-6 mt-10">
+          <h2 className="text-2xl font-bold mb-2">Publicaciones</h2>
+          <p className="text-gray-500 text-sm mb-6">
+            Sube las imágenes de los posts (Instagram, Facebook, TikTok) que quieras mostrar en la página principal.
+            Se aceptan JPG, PNG o WEBP hasta 8MB, en cualquier proporción (1:1, 4:5, 9:16).
+          </p>
+
+          {postError && (
+            <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded text-red-700 text-sm">
+              {postError}
+            </div>
+          )}
+
+          <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-end mb-8">
+            <div className="flex-1 w-full">
+              <label className="block text-gray-700 mb-2 text-sm">Imagen</label>
+              <input
+                id="post-file-input"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={(e) => setPostFile(e.target.files?.[0] ?? null)}
+                className="w-full text-sm border border-gray-300 rounded-lg px-3 py-2"
+              />
+            </div>
+            <div className="flex-1 w-full">
+              <label className="block text-gray-700 mb-2 text-sm">Descripción (opcional)</label>
+              <input
+                type="text"
+                value={postCaption}
+                onChange={(e) => setPostCaption(e.target.value)}
+                maxLength={280}
+                placeholder="Ej: Cáncer de cuello uterino: se previene, se detecta, se trata"
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg"
+              />
+            </div>
+            <button
+              onClick={uploadPost}
+              disabled={postUploading}
+              className="bg-primary-600 text-white px-6 py-2.5 rounded-lg font-semibold hover:bg-primary-700 transition disabled:opacity-50 whitespace-nowrap"
+            >
+              {postUploading ? 'Subiendo...' : 'Publicar'}
+            </button>
+          </div>
+
+          {postsLoading ? (
+            <p className="text-gray-500 text-sm">Cargando publicaciones...</p>
+          ) : posts.length === 0 ? (
+            <p className="text-gray-500 text-sm">Todavía no hay publicaciones.</p>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+              {posts.map((post) => (
+                <div key={post.id} className="relative group rounded-xl overflow-hidden border border-gray-100">
+                  <img src={post.image_url} alt={post.caption || 'Publicación'} className="w-full h-40 object-cover" />
+                  <button
+                    onClick={() => deletePost(post.id)}
+                    className="absolute top-2 right-2 bg-white/90 text-red-600 text-xs font-semibold px-2 py-1 rounded-md opacity-0 group-hover:opacity-100 transition-opacity shadow"
+                  >
+                    Eliminar
+                  </button>
+                  {post.caption && (
+                    <p className="text-xs text-gray-600 p-2 truncate">{post.caption}</p>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </div>

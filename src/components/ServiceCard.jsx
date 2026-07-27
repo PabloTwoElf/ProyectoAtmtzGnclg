@@ -25,7 +25,7 @@ const ServiceCard = ({
                     </span>
                 </div>
 
-                <h3 className="text-xl font-bold text-gray-900 mb-3 group-hover:text-[#6A4C93] transition-colors">
+                <h3 className="font-display text-xl font-semibold text-gray-900 mb-3 group-hover:text-[#6A4C93] transition-colors">
                     {title}
                 </h3>
 
