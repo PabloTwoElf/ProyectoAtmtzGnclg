@@ -7,16 +7,17 @@
   },
   "scripts": {
     "dev": "next dev",
+    "demo": "node herramientas/demo.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "configurar": "node herramientas/configurar.mjs"
+    "test": "vitest run",
+    "configurar": "node herramientas/configurar.mjs",
+    "usuario": "node herramientas/usuario.mjs"
   },
   "dependencies": {
-    "@paypal/checkout-server-sdk": "^1.0.3",
     "@supabase/supabase-js": "^2.39.0",
-    "ai": "^3.0.0",
-    "googleapis": "^128.0.0",
+    "jspdf": "^3.0.4",
     "lucide-react": "^0.574.0",
     "next": "^14.0.4",
     "pino": "^8.17.2",
@@ -34,6 +35,7 @@
     "eslint-config-next": "14.0.4",
     "postcss": "^8",
     "tailwindcss": "^3.4.0",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "vitest": "^3.2.7"
   }
 }

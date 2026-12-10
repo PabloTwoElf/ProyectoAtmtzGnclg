@@ -1,5 +1,5 @@
 import { LINKS, NAVIGATION } from '../constants/links';
-import { Facebook, Instagram, Mail } from 'lucide-react';
+import { Facebook, Instagram, Lock, Mail } from 'lucide-react';
 import { CookieSettingsButton } from './Analytics';
 
 const Footer = () => {
@@ -21,7 +21,7 @@ const Footer = () => {
                             <a href={LINKS.social.instagram} target="_blank" rel="noopener noreferrer" aria-label="Instagram" className="p-2 bg-gray-800 rounded-full hover:bg-[#F48FB1] transition-colors">
                                 <Instagram size={20} />
                             </a>
-                            <a href="mailto:info@dralexcriollo.com" aria-label="Correo" className="p-2 bg-gray-800 rounded-full hover:bg-[#2A9D8F] transition-colors">
+                            <a href={`mailto:${LINKS.email}`} aria-label="Correo" className="p-2 bg-gray-800 rounded-full hover:bg-[#2A9D8F] transition-colors">
                                 <Mail size={20} />
                             </a>
                         </div>
@@ -61,15 +61,23 @@ const Footer = () => {
                             </li>
                             <li className="flex items-start">
                                 <span className="block text-white font-medium mr-2">Email:</span>
-                                info@dralexcriollo.com
+                                <a href={`mailto:${LINKS.email}`} className="hover:text-white transition-colors break-all">{LINKS.email}</a>
                             </li>
                         </ul>
                     </div>
 
                 </div>
 
-                <div className="text-center text-gray-600 text-sm">
+                <div className="flex flex-col items-center justify-between gap-3 text-sm text-gray-600 sm:flex-row">
                     <p>&copy; {new Date().getFullYear()} Dr. Álex Criollo R. - Todos los derechos reservados.</p>
+                    {/* Acceso discreto al sistema del consultorio */}
+                    <a
+                        href="/admin/login"
+                        rel="nofollow"
+                        className="inline-flex items-center gap-1 text-xs text-gray-700 transition-colors hover:text-gray-400"
+                    >
+                        <Lock size={11} aria-hidden="true" /> Acceso médico
+                    </a>
                 </div>
 
             </div>

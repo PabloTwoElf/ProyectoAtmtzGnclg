@@ -1,50 +1,20 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { availabilityQuerySchema } from '@/lib/validation';
+import { availableSlots } from '@/server/agenda';
+import { json, parse, publicRoute } from '@/server/http';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
-import { availabilityQuerySchema } from '../../../lib/validation';
-import { getAvailableSlots } from '../../../lib/slots';
-import { isSupabaseReady } from '../../../lib/supabaseAdmin';
-import { logger } from '../../../lib/logger';
-
-export async function GET(request: NextRequest) {
-  if (!isSupabaseReady()) {
-    return NextResponse.json({ error: 'Reserva en línea no disponible', slots: [] }, { status: 503 });
-  }
-
-  try {
-    const { searchParams } = new URL(request.url);
-
-    const result = availabilityQuerySchema.safeParse({
+/** Turnos libres de un día para un servicio: GET /api/availability?date=2026-12-15&serviceId=… */
+export const GET = publicRoute(
+  async ({ request, repo }) => {
+    const { searchParams } = request.nextUrl;
+    const { date, serviceId } = parse(availabilityQuerySchema, {
       date: searchParams.get('date'),
       serviceId: searchParams.get('serviceId'),
     });
-
-    if (!result.success) {
-      return NextResponse.json(
-        { error: 'Invalid parameters', details: result.error.errors },
-        { status: 400 }
-      );
-    }
-
-    const { date, serviceId } = result.data;
-    const availableSlots = await getAvailableSlots(date, serviceId);
-
-    return NextResponse.json(
-      {
-        date,
-        serviceId,
-        slots: availableSlots,
-        count: availableSlots.length,
-      },
-      { headers: { 'Cache-Control': 'no-store' } }
-    );
-  } catch (error) {
-    logger.error({ error }, 'Error in availability endpoint');
-    return NextResponse.json(
-      { error: 'Internal server error' },
-      { status: 500 }
-    );
-  }
-}
+    const slots = await availableSlots(repo, date, serviceId);
+    return json({ date, serviceId, slots, count: slots.length });
+  },
+  () => json({ error: 'Reserva en línea no disponible', slots: [] }, 503)
+);

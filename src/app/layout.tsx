@@ -4,6 +4,7 @@ import './globals.css';
 import { siteMetadata } from '../lib/metadata';
 import { JsonLd } from '../components/JsonLd';
 import { Analytics } from '../components/Analytics';
+import { BookingModalHost } from '../components/booking/BookingModalHost';
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-body' });
 const fraunces = Fraunces({
@@ -25,6 +26,8 @@ export default function RootLayout({
       <body className={`${inter.variable} ${fraunces.variable} ${inter.className}`} suppressHydrationWarning>
         <JsonLd />
         {children}
+        {/* Los botones "Reservar cita" abren la reserva en una ventana, sin salir de la página */}
+        <BookingModalHost />
         {/* Google Tag Manager / GA4: solo cargan si la visita acepta las cookies */}
         <Analytics />
       </body>

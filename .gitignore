@@ -128,3 +128,12 @@ next-env.d.ts
 *.p12
 *.pfx
 .env*
+!.env.example
+
+# ============================================
+# DATOS DEL MODO LOCAL (npm run demo): pacientes de prueba en tu PC
+# ============================================
+.data/
+
+# Capturas de las pruebas con el navegador
+.playwright-mcp/

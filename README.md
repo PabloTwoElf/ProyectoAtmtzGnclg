@@ -1,38 +1,92 @@
-# Dr. Álex Criollo — Ginecólogo en Ambato
+# GYNE-AC · Dr. Álex Criollo — Ginecólogo en Ambato
 
-Landing + reserva de citas en línea + panel del doctor. Next.js 14 (App Router), Tailwind, Supabase, Vercel.
+Landing, reserva de citas en línea y sistema del consultorio (agenda, historia clínica, recetas y facturación).
+Next.js 14 (App Router), Tailwind, Supabase y Vercel.
 
 - Web: https://ginecac.vercel.app (proyecto `ginecac` en Vercel, se despliega con cada push a `main`)
-- Reservar: `/reservar` · Panel del doctor: `/admin`
+- Panel del doctor: `/admin` (enlace discreto "Acceso médico" en el pie de página)
 
-## Puesta en marcha (una sola vez)
+## Comandos
 
-```bash
-npm run configurar
-```
+| Comando | Qué hace |
+|---|---|
+| `npm run demo` | Web y panel en http://localhost:3000 con **datos de prueba** (carpeta `.data/`, sin Supabase). Usuario `doctor@demo.local` / `Demo2026!` |
+| `npm run configurar` | Puesta en marcha real, una sola vez: ordena `.env.local`, crea las tablas en Supabase, crea el usuario del doctor, guarda las variables en Vercel, vuelve a desplegar y comprueba |
+| `npm run configurar -- --sin-vercel` | Igual, pero solo Supabase y `.env.local` (para probar en tu PC con la base real con `npm run dev`) |
+| `npm run configurar -- --clave` | Cambia la contraseña del doctor |
+| `npm run configurar -- --prueba` | Muestra lo que haría, sin cambiar nada |
+| `npm run usuario -- correo@x.com "Nombre" [asistente]` | Crea otro usuario del panel o le cambia la contraseña (`--desactivar` le quita el acceso) |
+| `npm test` | Pruebas (turnos, obstetricia, sesiones, contraseñas, base local) |
 
-Pide la URL y la clave *service_role* de Supabase y la contraseña del panel. Copia `supabase/schema.sql` al
-portapapeles y abre el editor SQL de Supabase para pegarlo. Después guarda las variables en Vercel, vuelve a desplegar
-producción y comprueba que la reserva responda. `npm run configurar -- --prueba` muestra lo que haría sin cambiar nada.
+`npm run configurar` lee tu `.env.local` aunque las variables tengan otros nombres (`SUPABASE`, `scretkey`,
+`SUPABASEKEY`…) y las deja con los nombres oficiales (copia anterior en `.env.local.bak`). Crea las tablas solo si
+hay `SUPABASE_ACCESS_TOKEN`; si no, copia `supabase/schema.sql` al portapapeles y abre el editor SQL de Supabase para
+pegarlo. El esquema se puede ejecutar las veces que haga falta: no borra datos.
 
-Mientras Supabase no esté configurado en Vercel, los botones "Reservar cita" siguen yendo a WhatsApp
-(se cambian solos a `/reservar` en el siguiente despliegue con las claves; ver `next.config.js`).
+La contraseña del doctor nunca se guarda en el código ni en git: solo su hash (scrypt) en la tabla `staff_users`.
 
-### Variables de entorno (Vercel)
+## Rutas
+
+**Públicas**
+
+| Ruta | |
+|---|---|
+| `/` | Landing. Los botones "Reservar cita" abren la reserva en una ventana sobre la misma página |
+| `/reservar` | Reserva en una pantalla: motivo, día, hora, nombre, cédula y WhatsApp. Queda pendiente y ofrece confirmar por WhatsApp |
+| `/resena` | Redirige a las reseñas de Google (para el QR) |
+| `/privacidad` | Aviso de privacidad |
+
+**Panel del doctor** (todas protegidas: sin sesión llevan a `/admin/login`)
+
+| Ruta | |
+|---|---|
+| `/admin/login` | Entrada con correo y contraseña (sesión firmada de 12 h, límite de intentos) |
+| `/admin/dashboard` | Citas de hoy, pacientes registradas, ingresos del mes, recetas emitidas; gráficas de la semana y próximas citas |
+| `/admin/agenda` | Vistas día, semana y mes. Estados pendiente / confirmada / atendida / cancelada, bloqueo de horas, recordatorio por WhatsApp |
+| `/admin/pacientes` | Lista con búsqueda (nombre, cédula, teléfono), embarazadas y archivadas |
+| `/admin/pacientes/[id]` | Historia clínica: datos, antecedentes, G-P-A-C, FUM → FPP y semanas, consultas (signos vitales, examen, CIE-10, plan), archivos (ecografías, PDF), recetas, cobros y citas |
+| `/admin/recetas` | Recetas con varios medicamentos, plantillas, PDF con membrete GYNE-AC y envío por WhatsApp |
+| `/admin/facturacion` | Cobros (efectivo / transferencia / tarjeta, pagado / pendiente), caja diaria y mensual con filtro de fechas, datos de facturación, pre-factura PDF, exportar CSV |
+| `/admin/publicaciones` | Publicaciones de Instagram/Facebook que se muestran en la web |
+
+**API**: públicas `/api/services`, `/api/availability`, `/api/reservas`, `/api/posts`; del panel `/api/admin/*`
+(requieren sesión y que la petición venga del mismo sitio).
+
+## Dónde se guardan los datos
+
+`src/lib/data-mode.ts` decide solo:
+
+- **supabase**: hay `NEXT_PUBLIC_SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` → base real.
+- **local**: en tu PC sin esas claves (o con `DATA_MODE=local`) → JSON en `.data/` con pacientes de prueba.
+- **off**: en Vercel sin Supabase → panel apagado; la web sigue funcionando con WhatsApp.
+
+Las páginas usan un único repositorio (`src/server/db`) con dos implementaciones, Supabase y local, que se
+comportan igual. Las tablas tienen RLS activado: solo el servidor (clave secreta) lee datos clínicos; el navegador
+nunca recibe esa clave. Los archivos clínicos van a un bucket privado (`clinical-files`) y se abren con enlaces
+firmados que caducan en 2 minutos.
+
+## Variables de entorno
+
+Ver [.env.example](.env.example). Las imprescindibles en Vercel (las pone `npm run configurar`):
 
 | Variable | Para qué |
 |---|---|
 | `NEXT_PUBLIC_SUPABASE_URL` | URL del proyecto de Supabase |
-| `SUPABASE_SERVICE_ROLE_KEY` | Clave de servidor de Supabase (nunca en el navegador) |
-| `ADMIN_API_KEY` | Contraseña del panel `/admin` |
-| `NEXT_PUBLIC_SITE_URL` | Dominio público (canonical, sitemap, JSON-LD). Por defecto `https://ginecac.vercel.app` |
-| `NEXT_PUBLIC_GTM_ID` | Contenedor de Google Tag Manager. Por defecto `GTM-PJBP95BD`; vacío lo apaga |
-| `NEXT_PUBLIC_GA_ID` | GA4 directo (`G-…`). Solo si GA4 **no** está dentro de GTM, para no contar doble |
-| `NEXT_PUBLIC_GSC_TOKEN` | Verificación de Google Search Console (opcional) |
-| `GOOGLE_REVIEW_URL` | Enlace "Pedir reseñas" de Google Business; `/resena` redirige ahí (para QR) |
-| `RESERVAS_ONLINE=0` | Apaga la reserva en línea aunque Supabase esté configurado |
+| `SUPABASE_SERVICE_ROLE_KEY` | Clave secreta de Supabase (solo servidor) |
+| `AUTH_SECRET` | Firma de las sesiones del panel (32+ caracteres) |
+| `NEXT_PUBLIC_SITE_URL` | Dominio público (canonical, sitemap, JSON-LD) |
 
-### Google (en este orden)
+Opcionales: `NEXT_PUBLIC_GTM_ID`, `NEXT_PUBLIC_GA_ID`, `NEXT_PUBLIC_GSC_TOKEN`, `GOOGLE_REVIEW_URL`,
+`RESERVAS_ONLINE=0`, `NEXT_PUBLIC_DOCTOR_REGISTRO` (se imprime en la receta), `SRI_RUC`, `SRI_RAZON_SOCIAL`,
+`SRI_ESTABLECIMIENTO`, `SRI_PUNTO_EMISION`, `SRI_AMBIENTE`, `SRI_PROVIDER`.
+
+## Facturación electrónica (SRI)
+
+Hoy el sistema hace pre-facturas (PDF interno, sin validez tributaria) y ya calcula la clave de acceso de 49 dígitos.
+Para emitir facturas autorizadas, implementa `SriProvider` en `src/server/sri/index.ts` con la API del proveedor
+elegido y actívalo con `SRI_PROVIDER`. El botón "Emitir factura SRI" del panel ya llama a ese servicio.
+
+## Google (en este orden)
 
 1. Dominio propio apuntando a Vercel (y `NEXT_PUBLIC_SITE_URL` con ese dominio).
 2. Google Business Profile: categoría "Ginecólogo", secundaria obstetricia. Mismo nombre, dirección y teléfono que la web.
@@ -42,27 +96,11 @@ Mientras Supabase no esté configurado en Vercel, los botones "Reservar cita" si
    Nunca se envían nombre, cédula, teléfono ni motivo de consulta.
 5. Reseñas: pedirlas a todas las pacientes por igual (QR a `/resena`).
 
-## Qué hace cada parte
+## Dónde cambiar cosas
 
-- **Reserva** (`/reservar` → `POST /api/reservas`): motivo, día, hora, nombre, cédula y WhatsApp en una sola pantalla.
-  Sin pago en línea. Queda "Por confirmar" hasta que el doctor la confirma.
-- **Horario**: sale de `OFFICE_HOURS` en `src/constants/links.js` (única fuente: web, Google y turnos).
-  Reglas de reserva (cada cuánto hay turno, anticipación) en `src/config/business.ts`. Hora de Ambato (UTC-5).
-- **Panel** (`/admin`): agenda semanal, confirmar / atendida / cancelar, mensaje de WhatsApp listo para la paciente,
-  bloquear días u horas, y publicaciones.
-- **Publicaciones**: el doctor pega el enlace del post de Instagram/Facebook/TikTok y sube la imagen; en la web
-  la tarjeta abre el post original.
-- **SEO**: `src/lib/site.ts` (textos), `src/components/JsonLd.tsx` (ficha de médico), `src/app/sitemap.ts`,
-  `src/app/robots.ts`, `public/og.jpg` (imagen al compartir).
-- **Cookies**: GTM/GA4 solo cargan si la visita acepta (`src/components/Analytics.tsx`).
-- **Base de datos**: `supabase/schema.sql` se puede ejecutar las veces que haga falta (no borra datos) y activa RLS.
-
-## Desarrollo local
-
-```bash
-npm install
-npm run dev
-```
-
-Las rutas antiguas de PayPal y transferencia (`/api/paypal/*`, `/api/appointments`, `/payment/*`) siguen en el código
-pero ya no se usan desde la web.
+- Horario: `OFFICE_HOURS` en `src/constants/links.js` (única fuente: web, Google y turnos). Reglas de reserva en
+  `src/config/business.ts`. Hora de Ambato (UTC-5).
+- Datos del doctor y del emisor (recetas, pre-facturas): `src/config/clinic.ts`.
+- Catálogos (CIE-10 frecuentes, medicamentos): `src/lib/medical/catalogs.ts`.
+- Textos SEO: `src/lib/site.ts`, `src/components/JsonLd.tsx`, `src/app/sitemap.ts`.
+- Cookies: GTM/GA4 solo cargan si la visita acepta (`src/components/Analytics.tsx`).

@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { HOSPITAL } from '../../constants/links';
+import { HOSPITAL, LINKS } from '../../constants/links';
 
 export const metadata: Metadata = {
   title: 'Política de privacidad',
@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 const sections = [
   {
     title: 'Quién es responsable de tus datos',
-    body: `Dr. Álex Criollo R., ginecólogo y obstetra, con consultorio en ${HOSPITAL.name}, ${HOSPITAL.office}, ${HOSPITAL.street}, ${HOSPITAL.city}. Contacto: WhatsApp 099 269 6599 o info@dralexcriollo.com.`,
+    body: `Dr. Álex Criollo R., ginecólogo y obstetra, con consultorio en ${HOSPITAL.name}, ${HOSPITAL.office}, ${HOSPITAL.street}, ${HOSPITAL.city}. Contacto: WhatsApp 099 269 6599 o ${LINKS.email}.`,
   },
   {
     title: 'Qué datos pedimos',

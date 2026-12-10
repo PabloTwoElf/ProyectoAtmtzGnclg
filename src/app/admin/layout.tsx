@@ -1,10 +1,14 @@
 import type { Metadata } from 'next';
+import { cookies } from 'next/headers';
+import { AdminTheme } from '@/components/admin/theme';
+import { THEME_COOKIE } from '@/components/admin/theme-cookie';
 
 export const metadata: Metadata = {
-  title: 'Panel del consultorio',
+  title: { absolute: 'Panel del consultorio · GYNE-AC' },
   robots: { index: false, follow: false },
 };
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
-  return children;
+  const theme = cookies().get(THEME_COOKIE)?.value === 'dark' ? 'dark' : 'light';
+  return <AdminTheme initial={theme}>{children}</AdminTheme>;
 }

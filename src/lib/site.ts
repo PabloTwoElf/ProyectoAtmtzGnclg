@@ -24,7 +24,7 @@ export const SITE = {
     'Dr. Álex Criollo',
   ],
   phone: '+593992696599',
-  email: 'info@dralexcriollo.com',
+  email: LINKS.email,
   address: {
     street: `${HOSPITAL.name}, ${HOSPITAL.office}, ${HOSPITAL.street}`,
     city: HOSPITAL.city,

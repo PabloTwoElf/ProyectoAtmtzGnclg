@@ -1,6 +1,7 @@
 export const LINKS = {
     whatsapp: "https://wa.me/593992696599?text=Hola%20Dr.%20%C3%81lex%20Criollo%2C%20quiero%20agendar%20una%20cita.",
     phone: "tel:+593992696599",
+    email: "alexcriollo.go@gmail.com",
     address: "Hospital Santa Inés, Consultorio 205 · Bolívar Sevilla y Alfredo Pareja Diezcanseco, Ambato",
     maps: "https://www.google.com/maps/dir/?api=1&destination=Hospital+Santa+In%C3%A9s+Ambato+Ecuador",
     mapsEmbed: "https://www.google.com/maps?q=Hospital+Santa+In%C3%A9s%2C+Bol%C3%ADvar+Sevilla+y+Alfredo+Pareja+Diezcanseco%2C+Ambato%2C+Ecuador&output=embed",
