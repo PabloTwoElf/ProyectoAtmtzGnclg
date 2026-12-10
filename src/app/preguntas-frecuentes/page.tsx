@@ -12,11 +12,11 @@ export default function FAQPage() {
       questions: [
         {
           q: '¿Cómo puedo reservar una cita?',
-          a: 'Puedes reservar tu cita de manera online a través de nuestro sistema de reservas. Simplemente selecciona el servicio, fecha y horario que prefieras, completa tus datos y realiza el pago.',
+          a: 'En la sección «Reservar cita» eliges el motivo, el día y la hora, y dejas tu nombre, cédula y WhatsApp. Te escribimos por WhatsApp para confirmarla. También puedes agendar directamente por WhatsApp al 099 269 6599.',
         },
         {
           q: '¿Puedo cancelar o reprogramar mi cita?',
-          a: 'Sí, puedes cancelar o reprogramar tu cita con al menos 24 horas de anticipación sin cargo. Contáctanos por teléfono o correo para hacer el cambio.',
+          a: 'Sí. Escríbenos por WhatsApp al 099 269 6599, idealmente con 24 horas de anticipación, y te damos un nuevo horario.',
         },
         {
           q: '¿Cuánto tiempo antes debo llegar?',
@@ -29,15 +29,11 @@ export default function FAQPage() {
       questions: [
         {
           q: '¿Qué métodos de pago aceptan?',
-          a: 'Aceptamos pagos con PayPal (que incluye tarjetas de crédito/débito) y transferencias bancarias.',
+          a: 'El pago se realiza en el consultorio el día de tu cita. Se aceptan pagos con tarjeta de crédito; pregunta por WhatsApp por otras formas de pago.',
         },
         {
-          q: '¿Cuándo debo pagar?',
-          a: 'El pago debe realizarse al momento de la reserva para confirmar tu cita. Si eliges transferencia bancaria, tienes que enviar el comprobante para que aprobemos tu cita.',
-        },
-        {
-          q: '¿Puedo obtener un reembolso?',
-          a: 'Los reembolsos se procesan solo en caso de cancelación con más de 24 horas de anticipación. El tiempo de procesamiento puede variar según el método de pago.',
+          q: '¿Tengo que pagar para reservar?',
+          a: 'No. La reserva en línea no tiene pago anticipado: pagas en el consultorio.',
         },
       ],
     },
@@ -66,6 +62,10 @@ export default function FAQPage() {
           a: 'Durante el primer y segundo trimestre, recomendamos una consulta mensual. En el tercer trimestre, las visitas son más frecuentes (cada 2 semanas y luego semanales cerca del parto).',
         },
         {
+          q: '¿El Dr. Criollo atiende partos y cesáreas en Ambato?',
+          a: 'Sí. Acompaña el embarazo desde el control prenatal hasta el parto normal o la cesárea humanizada, en la que tu pareja o un familiar puede acompañarte. Tiene convenios con hospitales privados en Ambato.',
+        },
+        {
           q: '¿Qué incluye el control prenatal?',
           a: 'Incluye evaluación del desarrollo fetal, monitoreo de signos vitales, orientación nutricional, detección temprana de complicaciones y seguimiento personalizado.',
         },
@@ -76,11 +76,11 @@ export default function FAQPage() {
       questions: [
         {
           q: '¿Cómo protegen mi información personal?',
-          a: 'Toda tu información médica y personal se maneja bajo estrictos protocolos de confidencialidad. Cumplimos con todas las normativas de protección de datos médicos.',
+          a: 'Toda tu información médica y personal se maneja con confidencialidad y con acceso restringido al consultorio.',
         },
         {
-          q: '¿Es seguro el pago online?',
-          a: 'Sí, todos los pagos se procesan a través de PayPal con encriptación de grado bancario. Nunca almacenamos información de tarjetas de crédito en nuestros servidores.',
+          q: '¿Para qué usan mis datos de la reserva?',
+          a: 'Solo para gestionar tu cita y tu atención. Puedes leer los detalles en la política de privacidad (enlace al pie de la página).',
         },
       ],
     },

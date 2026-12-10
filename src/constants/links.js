@@ -26,6 +26,16 @@ export const OFFICE_HOURS = [
     { days: "Sábado", time: "14h00 - 18h00" },
 ];
 
+/**
+ * Reserva en línea: se enciende sola cuando Vercel tiene las claves de Supabase (ver next.config.js).
+ * Mientras no estén, los botones "Reservar cita" siguen yendo a WhatsApp.
+ */
+export const BOOKING_ONLINE = process.env.NEXT_PUBLIC_RESERVAS_ONLINE === '1';
+
+export const BOOKING_LINK = BOOKING_ONLINE
+    ? { href: '/reservar' }
+    : { href: LINKS.whatsapp, target: '_blank', rel: 'noopener noreferrer' };
+
 export const NAVIGATION = [
     { name: "Inicio", href: "#inicio" },
     { name: "Servicios", href: "#servicios" },

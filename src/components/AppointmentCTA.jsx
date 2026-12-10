@@ -1,4 +1,4 @@
-import { LINKS } from '../constants/links';
+import { LINKS, BOOKING_ONLINE } from '../constants/links';
 import { MessageCircle, PhoneCall, CalendarCheck } from 'lucide-react';
 
 const AppointmentCTA = () => {
@@ -13,7 +13,7 @@ const AppointmentCTA = () => {
                 <div className="mb-12 space-y-4 max-w-2xl mx-auto">
                     <h2 className="font-display text-4xl md:text-5xl font-semibold text-white mb-6 text-balance">Agenda tu Cita Hoy</h2>
                     <p className="text-xl text-[#E0D4FC]">
-                        Prioriza tu bienestar. Elige el medio que prefieras y nos pondremos en contacto contigo lo antes posible.
+                        Prioriza tu bienestar. Consulta en el Hospital Santa Inés, Ambato: elige el medio que prefieras.
                     </p>
                 </div>
 
@@ -49,16 +49,31 @@ const AppointmentCTA = () => {
                         </p>
                     </a>
 
-                    {/* Card 3: Form Placeholder (Link to external or modal) */}
-                    <div className="group bg-white rounded-3xl p-8 transform hover:-translate-y-2 transition-all duration-300 shadow-xl cursor-not-allowed opacity-80">
-                        <div className="w-16 h-16 bg-[#F48FB1] rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-lg shadow-[#F48FB1]/30 group-hover:scale-110 transition-transform">
-                            <CalendarCheck className="text-white w-8 h-8" />
+                    {/* Card 3: Reserva en línea */}
+                    {BOOKING_ONLINE ? (
+                        <a
+                            href="/reservar"
+                            className="group bg-white rounded-3xl p-8 transform hover:-translate-y-2 transition-all duration-300 shadow-xl"
+                        >
+                            <div className="w-16 h-16 bg-[#F48FB1] rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-lg shadow-[#F48FB1]/30 group-hover:scale-110 transition-transform">
+                                <CalendarCheck className="text-white w-8 h-8" />
+                            </div>
+                            <h3 className="text-2xl font-bold text-gray-900 mb-2">Reserva en línea</h3>
+                            <p className="text-gray-500 text-sm">
+                                Elige día y hora en un minuto
+                            </p>
+                        </a>
+                    ) : (
+                        <div className="group bg-white rounded-3xl p-8 shadow-xl opacity-80">
+                            <div className="w-16 h-16 bg-[#F48FB1] rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-lg shadow-[#F48FB1]/30">
+                                <CalendarCheck className="text-white w-8 h-8" />
+                            </div>
+                            <h3 className="text-2xl font-bold text-gray-900 mb-2">Reserva en línea</h3>
+                            <p className="text-gray-500 text-sm">
+                                Próximamente disponible
+                            </p>
                         </div>
-                        <h3 className="text-2xl font-bold text-gray-900 mb-2">Formulario Web</h3>
-                        <p className="text-gray-500 text-sm">
-                            Próximamente disponible
-                        </p>
-                    </div>
+                    )}
 
                 </div>
 

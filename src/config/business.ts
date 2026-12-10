@@ -1,34 +1,28 @@
 /**
- * Configuración centralizada de reglas de negocio
+ * Reglas de la reserva en línea.
+ * El horario de atención NO va aquí: sale de OFFICE_HOURS en src/constants/links.js.
+ * Para cerrar un día puntual (vacaciones, congreso) lo más fácil es bloquearlo desde /admin.
  */
-
 export const BUSINESS_CONFIG = {
-  // Horario de atención
-  workingHours: {
-    start: 9, // 9:00 AM
-    end: 18, // 6:00 PM
-  },
-
-  // Días laborables (0 = Domingo, 6 = Sábado)
-  workingDays: [1, 2, 3, 4, 5, 6], // Lunes a Sábado
-
-  // Duración de slots en minutos
-  slotDuration: 15,
+  // Cada cuántos minutos empieza un turno
+  slotDuration: 30,
 
   // Tiempo mínimo de anticipación para reservar (en horas)
   minimumAdvanceBooking: 2,
 
   // Tiempo máximo de anticipación para reservar (en días)
-  maximumAdvanceBooking: 90,
+  maximumAdvanceBooking: 60,
 
-  // Días de cierre (formato: YYYY-MM-DD)
-  closedDates: [
-    '2024-12-25', // Navidad
-    '2024-01-01', // Año Nuevo
-    // Agregar más fechas según sea necesario
-  ] as string[], // Cambiado de parte del 'as const' general
+  // Cuántos días con consulta se muestran en la página de reserva
+  bookingDaysShown: 15,
 
-  // Tiempo de expiración para citas pendientes (en minutos)
+  // Días cerrados puntuales (YYYY-MM-DD)
+  closedDates: [] as string[],
+
+  // Días cerrados todos los años (MM-DD)
+  recurringClosedDates: ['01-01', '12-25'] as string[],
+
+  // Tiempo de expiración para citas pendientes de pago en línea (en minutos)
   pendingExpirationMinutes: 30,
 
   // Zona horaria

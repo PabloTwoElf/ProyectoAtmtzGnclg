@@ -9,7 +9,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "configurar": "node herramientas/configurar.mjs"
   },
   "dependencies": {
     "@paypal/checkout-server-sdk": "^1.0.3",

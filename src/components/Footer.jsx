@@ -1,5 +1,6 @@
 import { LINKS, NAVIGATION } from '../constants/links';
 import { Facebook, Instagram, Mail } from 'lucide-react';
+import { CookieSettingsButton } from './Analytics';
 
 const Footer = () => {
     return (
@@ -11,16 +12,16 @@ const Footer = () => {
                     <div className="space-y-6">
                         <h3 className="font-display text-2xl font-semibold text-[#F48FB1]">Dr. Álex Criollo R.</h3>
                         <p className="text-gray-400 leading-relaxed">
-                            Cuidando tu salud femenina con experiencia, tecnología y empatía.
+                            Ginecólogo y obstetra en Ambato. Cuidando tu salud femenina con experiencia, tecnología y empatía.
                         </p>
                         <div className="flex space-x-4">
-                            <a href={LINKS.social.facebook} className="p-2 bg-gray-800 rounded-full hover:bg-[#6A4C93] transition-colors">
+                            <a href={LINKS.social.facebook} target="_blank" rel="noopener noreferrer" aria-label="Facebook" className="p-2 bg-gray-800 rounded-full hover:bg-[#6A4C93] transition-colors">
                                 <Facebook size={20} />
                             </a>
-                            <a href={LINKS.social.instagram} className="p-2 bg-gray-800 rounded-full hover:bg-[#F48FB1] transition-colors">
+                            <a href={LINKS.social.instagram} target="_blank" rel="noopener noreferrer" aria-label="Instagram" className="p-2 bg-gray-800 rounded-full hover:bg-[#F48FB1] transition-colors">
                                 <Instagram size={20} />
                             </a>
-                            <a href="#" className="p-2 bg-gray-800 rounded-full hover:bg-[#2A9D8F] transition-colors">
+                            <a href="mailto:info@dralexcriollo.com" aria-label="Correo" className="p-2 bg-gray-800 rounded-full hover:bg-[#2A9D8F] transition-colors">
                                 <Mail size={20} />
                             </a>
                         </div>
@@ -42,8 +43,8 @@ const Footer = () => {
                     <div>
                         <h4 className="text-lg font-bold mb-6">Legal</h4>
                         <ul className="space-y-4 text-gray-400">
-                            <li><a href="#" className="hover:text-white transition-colors">Política de Privacidad</a></li>
-                            <li><a href="#" className="hover:text-white transition-colors">Términos de Uso</a></li>
+                            <li><a href="/privacidad" className="hover:text-white transition-colors">Política de Privacidad</a></li>
+                            <li><CookieSettingsButton className="hover:text-white transition-colors" /></li>
                         </ul>
                     </div>
 

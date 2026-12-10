@@ -3,10 +3,20 @@ import {
     Activity,
     Baby,
     HeartPulse,
-    UserCheck
+    UserCheck,
+    Microscope
 } from 'lucide-react';
 
 export const SERVICES = [
+    {
+        title: "Embarazo, Parto y Cesárea",
+        description: "Control prenatal completo y parto o cesárea humanizada: tu pareja o un familiar puede acompañarte. Convenios con hospitales privados en Ambato.",
+        icon: Baby,
+        colorAccent: "text-teal-600",
+        bgAccent: "bg-teal-50",
+        bullets: ["Control prenatal y ecografías", "Parto normal", "Cesárea humanizada"],
+        category: "Obstetricia"
+    },
     {
         title: "Cáncer de Cuello Uterino",
         description: "Detección temprana y tratamiento especializado para prevenir y combatir el cáncer.",
@@ -46,7 +56,7 @@ export const SERVICES = [
     {
         title: "Miomatosis Uterina",
         description: "Diagnóstico y opciones de tratamiento para miomas uterinos.",
-        icon: Baby,
+        icon: Microscope,
         colorAccent: "text-rose-500",
         bgAccent: "bg-rose-50",
         bullets: ["Ecografía 3D", "Tratamiento médico", "Cirugía"],
@@ -54,4 +64,4 @@ export const SERVICES = [
     },
 ];
 
-export const SERVICE_FILTERS = ["Todos", "Prevención", "Hormonal", "Procedimientos"];
+export const SERVICE_FILTERS = ["Todos", "Obstetricia", "Prevención", "Hormonal", "Procedimientos"];

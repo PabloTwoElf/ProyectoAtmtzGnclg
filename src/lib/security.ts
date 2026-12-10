@@ -16,8 +16,9 @@ export function verifyAdminAuth(request: NextRequest): boolean {
     return false;
   }
 
-  const token = authHeader.substring(7);
-  return token === apiKey;
+  const token = Buffer.from(authHeader.substring(7));
+  const expected = Buffer.from(apiKey);
+  return token.length === expected.length && crypto.timingSafeEqual(token, expected);
 }
 
 export function generateIdempotencyKey(...data: string[]): string {

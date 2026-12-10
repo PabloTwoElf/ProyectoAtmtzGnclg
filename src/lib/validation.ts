@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { normalizeEcPhone } from './phone';
 
 /**
  * Esquemas de validación con Zod
@@ -68,9 +69,47 @@ export const availabilityQuerySchema = z.object({
   serviceId: z.string().uuid(),
 });
 
-export const adminDayQuerySchema = z.object({
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Fecha inválida');
+const timeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Hora inválida');
+
+/** Reserva rápida desde la web (sin pago en línea: se paga en el consultorio). */
+export const quickBookingSchema = z.object({
+  serviceId: z.string().uuid(),
+  startAt: z.string().datetime({ offset: true }),
+  firstName: z.string().trim().min(2, 'Escribe tu nombre').max(100),
+  lastName: z.string().trim().min(2, 'Escribe tu apellido').max(100),
+  cedula: ecuadorianIdSchema,
+  phone: z.string().refine((value) => normalizeEcPhone(value) !== null, {
+    message: 'Escribe un celular válido, por ejemplo 0991234567',
+  }),
+  notes: z.string().trim().max(500).optional(),
+  consent: z.literal(true, { errorMap: () => ({ message: 'Necesitamos tu autorización' }) }),
+  // Campo trampa para bots: las personas no lo ven y lo dejan vacío
+  website: z.string().max(0).optional(),
 });
+
+export const adminDayQuerySchema = z.object({
+  date: dateSchema,
+  days: z.coerce.number().int().min(1).max(31).default(1),
+});
+
+export const updateAppointmentStatusSchema = z.object({
+  status: z.enum(['PENDING', 'CONFIRMED', 'COMPLETED', 'CANCELLED']),
+});
+
+export const createBlockSchema = z
+  .object({
+    date: dateSchema,
+    start: timeSchema.optional(),
+    end: timeSchema.optional(),
+    reason: z.string().trim().max(200).optional(),
+  })
+  .refine((value) => Boolean(value.start) === Boolean(value.end), {
+    message: 'Indica hora de inicio y de fin, o ninguna para bloquear el día completo',
+  })
+  .refine((value) => !value.start || !value.end || value.start < value.end, {
+    message: 'La hora de fin debe ser posterior a la de inicio',
+  });
 
 export const approveTransferSchema = z.object({
   appointmentId: z.string().uuid(),

@@ -1,723 +1,573 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import {
+  ArrowLeft,
+  CalendarCheck,
+  CalendarPlus,
+  CheckCircle2,
+  Clock,
+  Loader2,
+  MapPin,
+  MessageCircle,
+  PhoneCall,
+} from 'lucide-react';
+import { HOSPITAL, LINKS } from '../../constants/links';
+import { BUSINESS_CONFIG } from '../../config/business';
+import {
+  capitalizeFirst,
+  clinicDateOf,
+  formatDateLong,
+  formatMonthShort,
+  formatTime,
+  formatWeekdayShort,
+  todayInClinic,
+  upcomingOfficeDays,
+} from '../../lib/schedule';
 import { validateEcuadorianId } from '../../lib/validation';
+import { normalizeEcPhone } from '../../lib/phone';
+import { track } from '../../lib/track';
 
 interface Service {
   id: string;
   name: string;
-  description: string;
+  description: string | null;
   duration_minutes: number;
-  price_usd: number;
 }
 
-interface Patient {
-  id: string;
-  firstName: string;
-  lastName: string;
-  isNew: boolean;
+interface Booked {
+  startAt: string;
+  serviceName: string;
+  durationMinutes: number;
+  name: string;
+}
+
+type FieldErrors = Partial<Record<'firstName' | 'lastName' | 'cedula' | 'phone' | 'consent', string>>;
+
+const DOCTOR_WHATSAPP = '593992696599';
+
+const inputClass =
+  'w-full rounded-2xl border border-gray-200 bg-white px-4 py-3 text-base text-gray-900 shadow-sm transition focus:border-[#6A4C93] focus:outline-none focus:ring-4 focus:ring-[#6A4C93]/15';
+
+function googleCalendarUrl(booked: Booked): string {
+  const start = new Date(booked.startAt);
+  const end = new Date(start.getTime() + booked.durationMinutes * 60000);
+  const stamp = (d: Date) => d.toISOString().replace(/[-:]|\.\d{3}/g, '');
+  const params = new URLSearchParams({
+    action: 'TEMPLATE',
+    text: `Cita con el Dr. Álex Criollo — ${booked.serviceName}`,
+    dates: `${stamp(start)}/${stamp(end)}`,
+    location: `${HOSPITAL.name}, ${HOSPITAL.office}, ${HOSPITAL.street}, ${HOSPITAL.city}`,
+    details: 'Si no puedes asistir, avisa por WhatsApp al 099 269 6599.',
+  });
+  return `https://calendar.google.com/calendar/render?${params.toString()}`;
+}
+
+function Fallback({ message }: { message: string }) {
+  return (
+    <div className="rounded-3xl bg-white p-8 text-center shadow-xl shadow-[#6A4C93]/5">
+      <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-green-500 shadow-lg shadow-green-500/30">
+        <MessageCircle className="h-7 w-7 text-white" />
+      </div>
+      <h2 className="font-display text-2xl font-semibold text-gray-900">Agenda por WhatsApp</h2>
+      <p className="mx-auto mt-3 max-w-md text-gray-600">{message}</p>
+      <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
+        <a
+          href={LINKS.whatsapp}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center justify-center gap-2 rounded-2xl bg-green-500 px-6 py-3 font-bold text-white shadow-lg shadow-green-500/30 transition hover:-translate-y-0.5"
+        >
+          <MessageCircle size={20} /> Escribir por WhatsApp
+        </a>
+        <a
+          href={LINKS.phone}
+          className="inline-flex items-center justify-center gap-2 rounded-2xl border-2 border-[#6A4C93] px-6 py-3 font-bold text-[#6A4C93] transition hover:bg-[#6A4C93] hover:text-white"
+        >
+          <PhoneCall size={20} /> Llamar
+        </a>
+      </div>
+    </div>
+  );
+}
+
+function StepTitle({ n, children }: { n: number; children: React.ReactNode }) {
+  return (
+    <h2 className="mb-4 flex items-center gap-3 font-display text-xl font-semibold text-gray-900">
+      <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#6A4C93] text-sm font-bold text-white">
+        {n}
+      </span>
+      {children}
+    </h2>
+  );
 }
 
 export default function ReservarPage() {
-  const [step, setStep] = useState(1);
   const [services, setServices] = useState<Service[]>([]);
-  const [selectedService, setSelectedService] = useState<Service | null>(null);
-  const [selectedDate, setSelectedDate] = useState('');
-  const [availableSlots, setAvailableSlots] = useState<string[]>([]);
-  const [selectedSlot, setSelectedSlot] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-  const [patient, setPatient] = useState<Patient | null>(null);
+  const [servicesState, setServicesState] = useState<'loading' | 'ready' | 'unavailable'>('loading');
+  const [serviceId, setServiceId] = useState('');
 
-  // Formulario de validación de cédula
-  const [cedula, setCedula] = useState('');
-  const [cedulaError, setCedulaError] = useState('');
+  const [days, setDays] = useState<string[]>([]);
+  const [date, setDate] = useState('');
+  const [slots, setSlots] = useState<string[]>([]);
+  const [slotsState, setSlotsState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
+  const [slot, setSlot] = useState('');
 
-  // Formulario de registro de paciente
-  const [patientForm, setPatientForm] = useState({
-    firstName: '',
-    lastName: '',
-    birthDate: '',
-    gender: 'M' as 'M' | 'F' | 'OTRO',
-    email: '',
-    phone: '',
-  });
+  const [form, setForm] = useState({ firstName: '', lastName: '', cedula: '', phone: '', notes: '', website: '' });
+  const [consent, setConsent] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [submitError, setSubmitError] = useState('');
+  const [sending, setSending] = useState(false);
+  const [booked, setBooked] = useState<Booked | null>(null);
 
-  // Formulario de confirmación
-  const [confirmedPatient, setConfirmedPatient] = useState(false);
-
-  // Cargar servicios
+  // Días con consulta: se calculan en el navegador para que "hoy" sea el día real de la visita
   useEffect(() => {
-    fetch('/api/services')
-      .then(res => res.json())
-      .then(data => setServices(data))
-      .catch(err => console.error('Error loading services:', err));
+    const upcoming = upcomingOfficeDays(todayInClinic(), BUSINESS_CONFIG.bookingDaysShown);
+    setDays(upcoming);
+    setDate((current) => current || upcoming[0] || '');
   }, []);
 
-  // Cargar slots cuando cambia la fecha o servicio
   useEffect(() => {
-    if (selectedDate && selectedService) {
-      setLoading(true);
-      fetch(`/api/availability?date=${selectedDate}&serviceId=${selectedService.id}`)
-        .then(res => res.json())
-        .then(data => {
-          setAvailableSlots(data.slots || []);
-          setLoading(false);
-        })
-        .catch(err => {
-          console.error('Error loading slots:', err);
-          setLoading(false);
-        });
-    }
-  }, [selectedDate, selectedService]);
+    fetch('/api/services')
+      .then(async (res) => {
+        if (!res.ok) throw new Error(String(res.status));
+        const data = await res.json();
+        if (!Array.isArray(data) || data.length === 0) throw new Error('sin servicios');
+        setServices(data);
+        setServiceId(data[0].id);
+        setServicesState('ready');
+      })
+      .catch(() => setServicesState('unavailable'));
+  }, []);
 
-  // Validar cédula (solo validación ecuatoriana, sin consultar base de datos)
-  const handleCedulaSubmit = (e: React.FormEvent) => {
+  const [slotsVersion, setSlotsVersion] = useState(0);
+
+  useEffect(() => {
+    if (!serviceId || !date) return;
+    const controller = new AbortController();
+    setSlotsState('loading');
+    setSlot('');
+    fetch(`/api/availability?date=${date}&serviceId=${serviceId}`, { signal: controller.signal })
+      .then(async (res) => {
+        if (!res.ok) throw new Error(String(res.status));
+        const data = await res.json();
+        setSlots(data.slots ?? []);
+        setSlotsState('ready');
+      })
+      .catch((err) => {
+        if (err?.name === 'AbortError') return;
+        setSlots([]);
+        setSlotsState('error');
+      });
+    return () => controller.abort();
+  }, [serviceId, date, slotsVersion]);
+
+  const selectedService = useMemo(() => services.find((s) => s.id === serviceId), [services, serviceId]);
+
+  const updateField = (field: keyof typeof form, value: string) => {
+    setForm((prev) => ({ ...prev, [field]: value }));
+    setFieldErrors((prev) => ({ ...prev, [field]: undefined }));
+  };
+
+  const validate = (): FieldErrors => {
+    const errors: FieldErrors = {};
+    if (form.firstName.trim().length < 2) errors.firstName = 'Escribe tu nombre';
+    if (form.lastName.trim().length < 2) errors.lastName = 'Escribe tu apellido';
+    if (!validateEcuadorianId(form.cedula)) errors.cedula = 'Revisa tu número de cédula (10 dígitos)';
+    if (!normalizeEcPhone(form.phone)) errors.phone = 'Escribe un celular válido, por ejemplo 0991234567';
+    if (!consent) errors.consent = 'Necesitamos tu autorización para registrar la cita';
+    return errors;
+  };
+
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setCedulaError('');
-
-    const cleanCedula = cedula.replace(/[\s-]/g, '');
-    
-    // Solo validar que la cédula sea válida según el algoritmo ecuatoriano
-    if (!validateEcuadorianId(cleanCedula)) {
-      setCedulaError('La cédula ingresada no es válida. Por favor verifica los datos.');
+    setSubmitError('');
+    if (!selectedService || !slot) {
+      setSubmitError('Elige el día y la hora de tu cita.');
       return;
     }
+    const errors = validate();
+    setFieldErrors(errors);
+    if (Object.keys(errors).length > 0) return;
 
-    // Si la cédula es válida, pasar directamente al registro
-    setStep(2);
-  };
-
-  // Registrar paciente
-  const handlePatientRegister = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError('');
-    setLoading(true);
-
-    const cleanCedula = cedula.replace(/[\s-]/g, '');
-
+    setSending(true);
     try {
-      const response = await fetch('/api/patients', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          cedula: cleanCedula,
-          firstName: patientForm.firstName,
-          lastName: patientForm.lastName,
-          birthDate: patientForm.birthDate,
-          gender: patientForm.gender,
-          email: patientForm.email,
-          phone: patientForm.phone,
-        }),
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.error || 'Error al registrar el paciente');
-      }
-
-      // Guardar datos del paciente localmente para usar después
-      setPatient({
-        id: data.patient.id,
-        firstName: data.patient.firstName,
-        lastName: data.patient.lastName,
-        isNew: data.patient.isNew || true,
-      });
-      
-      // Pasar directamente a confirmación
-      setStep(3);
-    } catch (err: any) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Confirmar paciente
-  const handlePatientConfirm = () => {
-    if (confirmedPatient && patient) {
-      setStep(4);
-    }
-  };
-
-  // Seleccionar servicio
-  const handleServiceSelect = (service: Service) => {
-    setSelectedService(service);
-    setStep(5);
-  };
-
-  // Seleccionar fecha
-  const handleDateSelect = (date: string) => {
-    setSelectedDate(date);
-    setSelectedSlot('');
-    setStep(6);
-  };
-
-  // Seleccionar horario
-  const handleSlotSelect = (slot: string) => {
-    setSelectedSlot(slot);
-    setStep(7);
-  };
-
-  // Procesar pago
-  const handlePayment = async (paymentMethod: 'PAYPAL' | 'TRANSFER') => {
-    if (!selectedService || !selectedSlot || !patient) return;
-
-    setLoading(true);
-    setError('');
-
-    try {
-      const response = await fetch('/api/appointments', {
+      const res = await fetch('/api/reservas', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           serviceId: selectedService.id,
-          patientId: patient.id,
-          startAt: selectedSlot,
-          paymentMethod,
+          startAt: slot,
+          firstName: form.firstName.trim(),
+          lastName: form.lastName.trim(),
+          cedula: form.cedula.replace(/[\s-]/g, ''),
+          phone: form.phone,
+          notes: form.notes.trim() || undefined,
+          consent,
+          website: form.website,
         }),
       });
+      const data = await res.json().catch(() => ({}));
 
-      if (!response.ok) {
-        const data = await response.json();
-        throw new Error(data.error || 'Error al crear la cita');
+      if (!res.ok) {
+        if (data.slotTaken) setSlotsVersion((v) => v + 1);
+        setSubmitError(data.error || 'No pudimos registrar la cita. Intenta de nuevo.');
+        return;
       }
 
-      const data = await response.json();
-      
-      if (paymentMethod === 'PAYPAL') {
-        // Crear orden de PayPal
-        const orderResponse = await fetch('/api/paypal/create-order', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ appointmentId: data.appointment.id }),
-        });
-
-        const orderData = await orderResponse.json();
-        
-        // Redirigir a PayPal
-        window.location.href = `https://www.${process.env.NEXT_PUBLIC_PAYPAL_MODE === 'live' ? '' : 'sandbox.'}paypal.com/checkoutnow?token=${orderData.orderId}`;
-      } else {
-        // Redirigir a página de instrucciones de transferencia
-        window.location.href = `/payment/transfer?appointmentId=${data.appointment.id}`;
-      }
-    } catch (err: any) {
-      setError(err.message);
-      setLoading(false);
+      track('reserva_enviada');
+      setBooked({
+        startAt: data.appointment.startAt,
+        serviceName: data.appointment.serviceName,
+        durationMinutes: data.appointment.durationMinutes,
+        name: `${form.firstName.trim()} ${form.lastName.trim()}`,
+      });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch {
+      setSubmitError('Sin conexión. Revisa tu internet e intenta de nuevo.');
+    } finally {
+      setSending(false);
     }
   };
 
-  // Generar fechas disponibles (próximos 30 días, lunes a sábado)
-  const getAvailableDates = () => {
-    const dates = [];
-    const today = new Date();
-    
-    for (let i = 1; i <= 30; i++) {
-      const date = new Date(today);
-      date.setDate(today.getDate() + i);
-      
-      // Incluir lunes a sábado (1-6)
-      if (date.getDay() >= 1 && date.getDay() <= 6) {
-        dates.push(date.toISOString().split('T')[0]);
-      }
-    }
-    
-    return dates;
-  };
+  const header = (
+    <header className="mb-8">
+      <Link
+        href="/"
+        className="mb-6 inline-flex items-center gap-2 text-sm font-semibold text-[#6A4C93] hover:text-[#583C7E]"
+      >
+        <ArrowLeft size={16} /> Volver al inicio
+      </Link>
+      <span className="section-eyebrow text-[#2A9D8F]">Ginecología y obstetricia en Ambato</span>
+      <h1 className="mt-3 font-display text-4xl font-semibold text-gray-900 text-balance md:text-5xl">
+        Reserva tu cita
+      </h1>
+      <p className="mt-3 flex items-start gap-2 text-gray-600">
+        <MapPin size={18} className="mt-0.5 flex-shrink-0 text-[#F48FB1]" />
+        Dr. Álex Criollo · {HOSPITAL.name}, {HOSPITAL.office} · {HOSPITAL.street}
+      </p>
+    </header>
+  );
 
-  // Generar horarios de prueba (lunes a sábado)
-  const getMockTimeSlots = (date: string) => {
-    const slots: string[] = [];
-    const dateObj = new Date(date);
-    const dayOfWeek = dateObj.getDay(); // 1 = Lunes, 6 = Sábado
-    
-    // Horarios según el día
-    let startHour = 9;
-    let endHour = 18;
-    
-    // Sábados: horario reducido 9:00 - 13:00
-    if (dayOfWeek === 6) {
-      endHour = 13;
-    }
-    
-    for (let hour = startHour; hour < endHour; hour++) {
-      for (let minute = 0; minute < 60; minute += 30) {
-        const slotDate = new Date(dateObj);
-        slotDate.setHours(hour, minute, 0, 0);
-        slots.push(slotDate.toISOString());
-      }
-    }
-    
-    return slots;
-  };
+  const shell = (children: React.ReactNode) => (
+    <main className="relative min-h-screen overflow-hidden bg-gradient-to-br from-[--bg-primary] to-[#F3E5F5] py-10 md:py-16">
+      <div className="absolute -right-24 -top-24 h-96 w-96 bg-[#F48FB1] blob-shape blur-3xl opacity-20" />
+      <div className="absolute -bottom-24 -left-24 h-80 w-80 bg-[#2A9D8F] blob-shape blur-3xl opacity-10" />
+      <div className="relative z-10 mx-auto max-w-3xl px-4 sm:px-6">
+        {header}
+        {children}
+      </div>
+    </main>
+  );
 
-  return (
-    <div className="min-h-screen bg-gray-50 py-12">
-      <div className="container mx-auto px-4 max-w-4xl">
-        <Link href="/" className="text-primary-600 hover:text-primary-700 mb-6 inline-block">
-          ← Volver al inicio
-        </Link>
+  if (booked) {
+    const when = `${formatDateLong(clinicDateOf(booked.startAt))} a las ${formatTime(booked.startAt)}`;
+    const whatsappText = `Hola Dr. Criollo, acabo de reservar una cita por la página web para el ${when}, a nombre de ${booked.name}.`;
+    return shell(
+      <div className="rounded-3xl bg-white p-8 shadow-xl shadow-[#6A4C93]/5 md:p-10">
+        <div className="mb-6 flex h-16 w-16 items-center justify-center rounded-2xl bg-[#2A9D8F] shadow-lg shadow-[#2A9D8F]/30">
+          <CheckCircle2 className="h-8 w-8 text-white" />
+        </div>
+        <h2 className="font-display text-3xl font-semibold text-gray-900">¡Listo, tu cita quedó reservada!</h2>
+        <p className="mt-3 text-gray-600">
+          Te escribiremos por WhatsApp para confirmarla. El pago se realiza en el consultorio.
+        </p>
 
-        <h1 className="text-4xl font-bold mb-8">Reservar Cita</h1>
+        <dl className="mt-8 space-y-3 rounded-2xl bg-[--bg-primary] p-6">
+          <div className="flex justify-between gap-4">
+            <dt className="text-gray-500">Fecha</dt>
+            <dd className="text-right font-semibold text-gray-900">{capitalizeFirst(formatDateLong(clinicDateOf(booked.startAt)))}</dd>
+          </div>
+          <div className="flex justify-between gap-4">
+            <dt className="text-gray-500">Hora</dt>
+            <dd className="font-semibold text-gray-900">{formatTime(booked.startAt)}</dd>
+          </div>
+          <div className="flex justify-between gap-4">
+            <dt className="text-gray-500">Motivo</dt>
+            <dd className="text-right font-semibold text-gray-900">{booked.serviceName}</dd>
+          </div>
+          <div className="flex justify-between gap-4">
+            <dt className="text-gray-500">Lugar</dt>
+            <dd className="text-right font-semibold text-gray-900">
+              {HOSPITAL.name}, {HOSPITAL.office}
+            </dd>
+          </div>
+        </dl>
 
-        {/* Progress Indicator */}
-        <div className="flex justify-between mb-12 overflow-x-auto">
-          {[1, 2, 3, 4, 5, 6, 7].map(num => (
-            <div
-              key={num}
-              className={`flex-shrink-0 text-center min-w-[80px] ${
-                step >= num ? 'text-primary-600' : 'text-gray-400'
+        <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+          <a
+            href={`https://wa.me/${DOCTOR_WHATSAPP}?text=${encodeURIComponent(whatsappText)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex flex-1 items-center justify-center gap-2 rounded-2xl bg-green-500 px-6 py-3.5 font-bold text-white shadow-lg shadow-green-500/30 transition hover:-translate-y-0.5"
+          >
+            <MessageCircle size={20} /> Avisar al doctor por WhatsApp
+          </a>
+          <a
+            href={googleCalendarUrl(booked)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex flex-1 items-center justify-center gap-2 rounded-2xl border-2 border-[#6A4C93] px-6 py-3.5 font-bold text-[#6A4C93] transition hover:bg-[#6A4C93] hover:text-white"
+          >
+            <CalendarPlus size={20} /> Guardar en mi calendario
+          </a>
+        </div>
+        <p className="mt-6 text-sm text-gray-500">
+          ¿Necesitas cambiarla? Escríbenos por WhatsApp al 099 269 6599.
+        </p>
+      </div>
+    );
+  }
+
+  if (servicesState === 'unavailable') {
+    return shell(
+      <Fallback message="La reserva en línea no está disponible en este momento. Escríbenos y te damos un turno enseguida." />
+    );
+  }
+
+  if (servicesState === 'loading') {
+    return shell(
+      <div className="flex items-center justify-center gap-3 rounded-3xl bg-white p-12 text-gray-500 shadow-xl shadow-[#6A4C93]/5">
+        <Loader2 className="h-5 w-5 animate-spin" /> Cargando horarios…
+      </div>
+    );
+  }
+
+  return shell(
+    <form onSubmit={submit} noValidate className="space-y-6">
+      {/* 1. Motivo */}
+      <section className="rounded-3xl bg-white p-6 shadow-xl shadow-[#6A4C93]/5 md:p-8">
+        <StepTitle n={1}>¿Qué necesitas?</StepTitle>
+        <div className="flex flex-wrap gap-3">
+          {services.map((service) => (
+            <button
+              key={service.id}
+              type="button"
+              onClick={() => setServiceId(service.id)}
+              aria-pressed={service.id === serviceId}
+              className={`rounded-2xl border-2 px-4 py-2.5 text-left text-sm font-semibold transition ${
+                service.id === serviceId
+                  ? 'border-[#6A4C93] bg-[#6A4C93] text-white shadow-lg shadow-[#6A4C93]/25'
+                  : 'border-gray-200 bg-white text-gray-700 hover:border-[#6A4C93]/50'
               }`}
             >
-              <div
-                className={`w-10 h-10 rounded-full mx-auto mb-2 flex items-center justify-center ${
-                  step >= num ? 'bg-primary-600 text-white' : 'bg-gray-300'
-                }`}
-              >
-                {num}
-              </div>
-              <div className="text-xs">
-                {num === 1 && 'Cédula'}
-                {num === 2 && 'Registro'}
-                {num === 3 && 'Confirmar'}
-                {num === 4 && 'Especialidad'}
-                {num === 5 && 'Fecha'}
-                {num === 6 && 'Horario'}
-                {num === 7 && 'Pago'}
-              </div>
-            </div>
+              {service.name}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* 2. Día y hora */}
+      <section className="rounded-3xl bg-white p-6 shadow-xl shadow-[#6A4C93]/5 md:p-8">
+        <StepTitle n={2}>Elige día y hora</StepTitle>
+
+        <div className="-mx-2 flex gap-2 overflow-x-auto px-2 pb-2" role="listbox" aria-label="Días disponibles">
+          {days.map((day) => (
+            <button
+              key={day}
+              type="button"
+              role="option"
+              aria-selected={day === date}
+              onClick={() => setDate(day)}
+              className={`flex min-w-[68px] flex-shrink-0 flex-col items-center rounded-2xl border-2 px-3 py-2.5 transition ${
+                day === date
+                  ? 'border-[#2A9D8F] bg-[#2A9D8F] text-white shadow-lg shadow-[#2A9D8F]/25'
+                  : 'border-gray-200 bg-white text-gray-700 hover:border-[#2A9D8F]/60'
+              }`}
+            >
+              <span className="text-xs font-semibold uppercase">{formatWeekdayShort(day)}</span>
+              <span className="text-2xl font-bold leading-tight">{Number(day.slice(8, 10))}</span>
+              <span className="text-xs">{formatMonthShort(day)}</span>
+            </button>
           ))}
         </div>
 
-        {/* Step 1: Validar Cédula */}
-        {step === 1 && (
-          <div className="bg-white p-8 rounded-lg shadow">
-            <h2 className="text-2xl font-semibold mb-6">Validación de Identidad</h2>
-            <p className="text-gray-600 mb-6">
-              Para continuar con la reserva, necesitamos validar tu cédula ecuatoriana.
+        <div className="mt-5">
+          {slotsState === 'loading' && (
+            <p className="flex items-center gap-2 text-sm text-gray-500">
+              <Loader2 className="h-4 w-4 animate-spin" /> Buscando horarios libres…
             </p>
-            
-            <form onSubmit={handleCedulaSubmit}>
-              <div className="mb-6">
-                <label className="block text-gray-700 mb-2 font-semibold">
-                  Número de Cédula *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={cedula}
-                  onChange={e => {
-                    setCedula(e.target.value);
-                    setCedulaError('');
-                  }}
-                  placeholder="Ej: 1234567890"
-                  maxLength={13}
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent text-lg"
-                />
-                {cedulaError && (
-                  <p className="mt-2 text-red-600 text-sm">{cedulaError}</p>
-                )}
-              </div>
-
-              <button
-                type="submit"
-                disabled={!cedula.trim()}
-                className="w-full bg-primary-600 text-white py-3 rounded-lg font-semibold hover:bg-primary-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                Validar y Continuar
+          )}
+          {slotsState === 'error' && (
+            <p className="text-sm text-red-600">
+              No pudimos cargar los horarios.{' '}
+              <button type="button" className="font-semibold underline" onClick={() => setSlotsVersion((v) => v + 1)}>
+                Reintentar
               </button>
-            </form>
-          </div>
-        )}
-
-        {/* Step 2: Registrar Paciente */}
-        {step === 2 && (
-          <div className="bg-white p-8 rounded-lg shadow">
-            <h2 className="text-2xl font-semibold mb-6">Registro de Paciente</h2>
-            <p className="text-gray-600 mb-6">
-              Por favor completa tus datos para continuar con la reserva.
             </p>
-            
-            <form onSubmit={handlePatientRegister}>
-              <div className="grid md:grid-cols-2 gap-4 mb-4">
-                <div>
-                  <label className="block text-gray-700 mb-2 font-semibold">
-                    Nombre *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={patientForm.firstName}
-                    onChange={e => setPatientForm({ ...patientForm, firstName: e.target.value })}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-gray-700 mb-2 font-semibold">
-                    Primer Apellido *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={patientForm.lastName}
-                    onChange={e => setPatientForm({ ...patientForm, lastName: e.target.value })}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-                  />
-                </div>
-              </div>
-
-              <div className="grid md:grid-cols-2 gap-4 mb-4">
-                <div>
-                  <label className="block text-gray-700 mb-2 font-semibold">
-                    Fecha de Nacimiento *
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    value={patientForm.birthDate}
-                    onChange={e => setPatientForm({ ...patientForm, birthDate: e.target.value })}
-                    max={new Date().toISOString().split('T')[0]}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-gray-700 mb-2 font-semibold">
-                    Género *
-                  </label>
-                  <select
-                    required
-                    value={patientForm.gender}
-                    onChange={e => setPatientForm({ ...patientForm, gender: e.target.value as 'M' | 'F' | 'OTRO' })}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-                  >
-                    <option value="M">Masculino</option>
-                    <option value="F">Femenino</option>
-                    <option value="OTRO">Otro</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="mb-4">
-                <label className="block text-gray-700 mb-2 font-semibold">
-                  Correo Electrónico *
-                </label>
-                <input
-                  type="email"
-                  required
-                  value={patientForm.email}
-                  onChange={e => setPatientForm({ ...patientForm, email: e.target.value })}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-                />
-              </div>
-
-              <div className="mb-6">
-                <label className="block text-gray-700 mb-2 font-semibold">
-                  Celular *
-                </label>
-                <input
-                  type="tel"
-                  required
-                  value={patientForm.phone}
-                  onChange={e => setPatientForm({ ...patientForm, phone: e.target.value })}
-                  placeholder="Ej: 0991234567"
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-                />
-              </div>
-
-              {error && (
-                <div className="mb-4 p-4 bg-red-50 border border-red-200 rounded-lg text-red-700">
-                  {error}
-                </div>
-              )}
-
-              <div className="flex gap-4">
+          )}
+          {slotsState === 'ready' && slots.length === 0 && (
+            <p className="rounded-2xl bg-[--bg-primary] p-4 text-sm text-gray-600">
+              No quedan horarios libres este día. Prueba con otro día o{' '}
+              <a href={LINKS.whatsapp} target="_blank" rel="noopener noreferrer" className="font-semibold text-[#2A9D8F] underline">
+                escríbenos por WhatsApp
+              </a>
+              .
+            </p>
+          )}
+          {slotsState === 'ready' && slots.length > 0 && (
+            <div className="grid grid-cols-3 gap-2 sm:grid-cols-5" role="listbox" aria-label="Horarios libres">
+              {slots.map((s) => (
                 <button
+                  key={s}
                   type="button"
-                  onClick={() => setStep(1)}
-                  className="flex-1 bg-gray-200 text-gray-700 py-3 rounded-lg font-semibold hover:bg-gray-300 transition"
+                  role="option"
+                  aria-selected={s === slot}
+                  onClick={() => {
+                    setSlot(s);
+                    setSubmitError('');
+                  }}
+                  className={`flex items-center justify-center gap-1.5 rounded-xl border-2 py-2.5 text-sm font-semibold transition ${
+                    s === slot
+                      ? 'border-[#6A4C93] bg-[#6A4C93] text-white'
+                      : 'border-gray-200 text-gray-700 hover:border-[#6A4C93]/50'
+                  }`}
                 >
-                  Volver
+                  <Clock size={14} /> {formatTime(s)}
                 </button>
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="flex-1 bg-primary-600 text-white py-3 rounded-lg font-semibold hover:bg-primary-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {loading ? 'Registrando...' : 'Continuar'}
-                </button>
-              </div>
-            </form>
-          </div>
-        )}
-
-        {/* Step 3: Confirmar Paciente */}
-        {step === 3 && patient && (
-          <div className="bg-white p-8 rounded-lg shadow">
-            <h2 className="text-2xl font-semibold mb-6">Confirmar Identidad</h2>
-            <p className="text-gray-600 mb-6">
-              Por favor confirma que eres el paciente:
-            </p>
-            
-            <div className="bg-gray-50 p-6 rounded-lg mb-6">
-              <p className="text-xl font-semibold mb-2">
-                {patient.firstName} {patient.lastName}
-              </p>
-              <p className="text-gray-600">Cédula: {cedula.replace(/[\s-]/g, '')}</p>
-            </div>
-
-            <div className="mb-6">
-              <label className="flex items-center cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={confirmedPatient}
-                  onChange={e => setConfirmedPatient(e.target.checked)}
-                  className="mr-3 w-5 h-5"
-                />
-                <span className="text-gray-700">
-                  Confirmo que soy {patient.firstName} {patient.lastName} y que la información es correcta
-                </span>
-              </label>
-            </div>
-
-            <div className="flex gap-4">
-              <button
-                type="button"
-                onClick={() => setStep(1)}
-                className="flex-1 bg-gray-200 text-gray-700 py-3 rounded-lg font-semibold hover:bg-gray-300 transition"
-              >
-                Volver
-              </button>
-              <button
-                type="button"
-                onClick={handlePatientConfirm}
-                disabled={!confirmedPatient}
-                className="flex-1 bg-primary-600 text-white py-3 rounded-lg font-semibold hover:bg-primary-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                Confirmar y Continuar
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Step 4: Seleccionar Especialidad */}
-        {step === 4 && (
-          <div>
-            <h2 className="text-2xl font-semibold mb-6">Selecciona la Especialidad de Ginecología</h2>
-            <div className="grid md:grid-cols-2 gap-6">
-              {services.map(service => (
-                <div
-                  key={service.id}
-                  onClick={() => handleServiceSelect(service)}
-                  className="bg-white p-6 rounded-lg shadow hover:shadow-lg cursor-pointer transition border-2 border-transparent hover:border-primary-500"
-                >
-                  <h3 className="text-xl font-semibold mb-2">{service.name}</h3>
-                  <p className="text-gray-600 mb-4">{service.description}</p>
-                  <div className="flex justify-between items-center">
-                    <span className="text-sm text-gray-500">
-                      {service.duration_minutes} min
-                    </span>
-                    <span className="text-2xl font-bold text-primary-600">
-                      ${service.price_usd}
-                    </span>
-                  </div>
-                </div>
               ))}
             </div>
-          </div>
-        )}
+          )}
+        </div>
+      </section>
 
-        {/* Step 5: Seleccionar Fecha */}
-        {step === 5 && selectedService && (
-          <div>
-            <h2 className="text-2xl font-semibold mb-6">Selecciona una Fecha</h2>
-            <div className="bg-white p-6 rounded-lg shadow mb-6">
-              <p className="mb-4">
-                <strong>Servicio:</strong> {selectedService.name} - ${selectedService.price_usd}
-              </p>
-              <button
-                onClick={() => setStep(4)}
-                className="text-primary-600 hover:text-primary-700"
-              >
-                Cambiar servicio
-              </button>
-            </div>
+      {/* 3. Datos */}
+      <section className="rounded-3xl bg-white p-6 shadow-xl shadow-[#6A4C93]/5 md:p-8">
+        <StepTitle n={3}>Tus datos</StepTitle>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className="block">
+            <span className="mb-1.5 block text-sm font-semibold text-gray-700">Nombres</span>
+            <input
+              className={inputClass}
+              value={form.firstName}
+              onChange={(e) => updateField('firstName', e.target.value)}
+              autoComplete="given-name"
+              maxLength={100}
+              aria-invalid={Boolean(fieldErrors.firstName)}
+            />
+            {fieldErrors.firstName && <span className="mt-1 block text-sm text-red-600">{fieldErrors.firstName}</span>}
+          </label>
+          <label className="block">
+            <span className="mb-1.5 block text-sm font-semibold text-gray-700">Apellidos</span>
+            <input
+              className={inputClass}
+              value={form.lastName}
+              onChange={(e) => updateField('lastName', e.target.value)}
+              autoComplete="family-name"
+              maxLength={100}
+              aria-invalid={Boolean(fieldErrors.lastName)}
+            />
+            {fieldErrors.lastName && <span className="mt-1 block text-sm text-red-600">{fieldErrors.lastName}</span>}
+          </label>
+          <label className="block">
+            <span className="mb-1.5 block text-sm font-semibold text-gray-700">Cédula</span>
+            <input
+              className={inputClass}
+              value={form.cedula}
+              onChange={(e) => updateField('cedula', e.target.value)}
+              inputMode="numeric"
+              maxLength={12}
+              placeholder="10 dígitos"
+              aria-invalid={Boolean(fieldErrors.cedula)}
+            />
+            {fieldErrors.cedula && <span className="mt-1 block text-sm text-red-600">{fieldErrors.cedula}</span>}
+          </label>
+          <label className="block">
+            <span className="mb-1.5 block text-sm font-semibold text-gray-700">WhatsApp</span>
+            <input
+              className={inputClass}
+              type="tel"
+              value={form.phone}
+              onChange={(e) => updateField('phone', e.target.value)}
+              autoComplete="tel"
+              placeholder="0991234567"
+              aria-invalid={Boolean(fieldErrors.phone)}
+            />
+            {fieldErrors.phone && <span className="mt-1 block text-sm text-red-600">{fieldErrors.phone}</span>}
+          </label>
+          <label className="block sm:col-span-2">
+            <span className="mb-1.5 block text-sm font-semibold text-gray-700">
+              Comentario <span className="font-normal text-gray-400">(opcional)</span>
+            </span>
+            <textarea
+              className={`${inputClass} min-h-[88px] resize-y`}
+              value={form.notes}
+              onChange={(e) => updateField('notes', e.target.value)}
+              maxLength={500}
+              placeholder="Ej.: control de embarazo de 20 semanas, primera consulta…"
+            />
+          </label>
+          {/* Campo trampa para bots */}
+          <input
+            type="text"
+            name="website"
+            value={form.website}
+            onChange={(e) => updateField('website', e.target.value)}
+            tabIndex={-1}
+            autoComplete="off"
+            aria-hidden="true"
+            className="absolute -left-[9999px] h-0 w-0 opacity-0"
+          />
+        </div>
 
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              {getAvailableDates().map(date => {
-                const dateObj = new Date(date);
-                const dayName = dateObj.toLocaleDateString('es-EC', { weekday: 'short' });
-                const dayNum = dateObj.getDate();
-                const month = dateObj.toLocaleDateString('es-EC', { month: 'short' });
+        <label className="mt-5 flex cursor-pointer items-start gap-3 text-sm text-gray-600">
+          <input
+            type="checkbox"
+            checked={consent}
+            onChange={(e) => {
+              setConsent(e.target.checked);
+              setFieldErrors((prev) => ({ ...prev, consent: undefined }));
+            }}
+            className="mt-0.5 h-5 w-5 flex-shrink-0 rounded accent-[#6A4C93]"
+          />
+          <span>
+            Autorizo el uso de mis datos solo para gestionar mi cita, según la{' '}
+            <Link href="/privacidad" className="font-semibold text-[#6A4C93] underline">
+              política de privacidad
+            </Link>
+            .
+          </span>
+        </label>
+        {fieldErrors.consent && <p className="mt-1 text-sm text-red-600">{fieldErrors.consent}</p>}
+      </section>
 
-                return (
-                  <button
-                    key={date}
-                    onClick={() => handleDateSelect(date)}
-                    className={`p-4 rounded-lg border-2 transition ${
-                      selectedDate === date
-                        ? 'border-primary-600 bg-primary-50'
-                        : 'border-gray-300 hover:border-primary-400'
-                    }`}
-                  >
-                    <div className="text-sm text-gray-600">{dayName}</div>
-                    <div className="text-2xl font-bold">{dayNum}</div>
-                    <div className="text-sm text-gray-600">{month}</div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {/* Step 6: Seleccionar Horario */}
-        {step === 6 && selectedDate && (
-          <div>
-            <h2 className="text-2xl font-semibold mb-6">Selecciona un Horario</h2>
-            <div className="bg-white p-6 rounded-lg shadow mb-6">
-              <p className="mb-2">
-                <strong>Servicio:</strong> {selectedService?.name}
-              </p>
-              <p className="mb-4">
-                <strong>Fecha:</strong> {new Date(selectedDate).toLocaleDateString('es-EC', {
-                  weekday: 'long',
-                  year: 'numeric',
-                  month: 'long',
-                  day: 'numeric',
-                })}
-              </p>
-              <button
-                onClick={() => setStep(5)}
-                className="text-primary-600 hover:text-primary-700"
-              >
-                Cambiar fecha
-              </button>
-            </div>
-
-            {loading ? (
-              <div className="text-center py-12">
-                <div className="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
-                <p className="mt-4 text-gray-600">Cargando horarios disponibles...</p>
-              </div>
+      {/* Resumen y envío */}
+      <section className="rounded-3xl bg-[#6A4C93] p-6 text-white shadow-xl shadow-[#6A4C93]/25 md:p-8">
+        <div className="flex items-start gap-3">
+          <CalendarCheck className="mt-0.5 h-6 w-6 flex-shrink-0 text-[#F48FB1]" />
+          <p className="text-lg">
+            {slot ? (
+              <>
+                <span className="font-semibold">{selectedService?.name}</span> el{' '}
+                <span className="font-semibold">{formatDateLong(date)}</span> a las{' '}
+                <span className="font-semibold">{formatTime(slot)}</span>
+              </>
             ) : (
-              <div className="grid grid-cols-3 md:grid-cols-5 gap-4">
-                {getMockTimeSlots(selectedDate).map(slot => {
-                  const time = new Date(slot).toLocaleTimeString('es-EC', {
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  });
-
-                  return (
-                    <button
-                      key={slot}
-                      onClick={() => handleSlotSelect(slot)}
-                      className={`p-4 rounded-lg border-2 transition ${
-                        selectedSlot === slot
-                          ? 'border-primary-600 bg-primary-50'
-                          : 'border-gray-300 hover:border-primary-400'
-                      }`}
-                    >
-                      {time}
-                    </button>
-                  );
-                })}
-              </div>
+              'Elige un horario para tu cita.'
             )}
-          </div>
+          </p>
+        </div>
+        {submitError && (
+          <p className="mt-4 rounded-2xl bg-white/15 p-3 text-sm font-medium" role="alert">
+            {submitError}
+          </p>
         )}
-
-        {/* Step 7: Resumen y Pago */}
-        {step === 7 && selectedService && selectedSlot && (
-          <div>
-            <h2 className="text-2xl font-semibold mb-6">Resumen de tu Cita</h2>
-            
-            <div className="bg-white p-6 rounded-lg shadow mb-6">
-              <h3 className="font-semibold mb-4 text-lg">Detalles de la Cita Médica</h3>
-              <div className="space-y-3">
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Paciente:</span>
-                  <span className="font-semibold">{patient?.firstName} {patient?.lastName}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Especialidad:</span>
-                  <span className="font-semibold">{selectedService.name}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Fecha:</span>
-                  <span className="font-semibold">
-                    {new Date(selectedDate).toLocaleDateString('es-EC', {
-                      weekday: 'long',
-                      year: 'numeric',
-                      month: 'long',
-                      day: 'numeric',
-                    })}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Hora:</span>
-                  <span className="font-semibold">
-                    {new Date(selectedSlot).toLocaleTimeString('es-EC', {
-                      hour: '2-digit',
-                      minute: '2-digit',
-                    })}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Duración:</span>
-                  <span className="font-semibold">{selectedService.duration_minutes} minutos</span>
-                </div>
-                <div className="border-t pt-3 mt-3">
-                  <div className="flex justify-between text-xl">
-                    <span className="font-semibold">Valor de la Consulta:</span>
-                    <span className="font-bold text-primary-600">${selectedService.price_usd}</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {error && (
-              <div className="mb-4 p-4 bg-red-50 border border-red-200 rounded-lg text-red-700">
-                {error}
-              </div>
-            )}
-
-            <div className="bg-white p-6 rounded-lg shadow">
-              <h3 className="font-semibold mb-4">Método de Pago</h3>
-              <div className="space-y-4 mb-6">
-                <button
-                  onClick={() => handlePayment('PAYPAL')}
-                  disabled={loading}
-                  className="w-full p-4 border-2 border-primary-500 rounded-lg hover:bg-primary-50 transition text-left disabled:opacity-50"
-                >
-                  <div className="font-semibold">PayPal / Tarjeta de crédito</div>
-                  <div className="text-sm text-gray-600">Pago seguro con PayPal</div>
-                </button>
-
-                <button
-                  onClick={() => handlePayment('TRANSFER')}
-                  disabled={loading}
-                  className="w-full p-4 border-2 border-gray-300 rounded-lg hover:border-primary-500 hover:bg-primary-50 transition text-left disabled:opacity-50"
-                >
-                  <div className="font-semibold">Transferencia bancaria</div>
-                  <div className="text-sm text-gray-600">
-                    Requiere aprobación manual (1-2 horas)
-                  </div>
-                </button>
-              </div>
-
-              <button
-                onClick={() => setStep(6)}
-                className="w-full bg-gray-200 text-gray-700 py-3 rounded-lg font-semibold hover:bg-gray-300 transition"
-              >
-                Modificar Horario
-              </button>
-            </div>
-          </div>
-        )}
-      </div>
-    </div>
+        <button
+          type="submit"
+          disabled={sending || !slot}
+          className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-white px-8 py-4 text-lg font-bold text-[#6A4C93] shadow-lg transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0"
+        >
+          {sending ? (
+            <>
+              <Loader2 className="h-5 w-5 animate-spin" /> Reservando…
+            </>
+          ) : (
+            'Reservar cita'
+          )}
+        </button>
+        <p className="mt-3 text-center text-sm text-[#E0D4FC]">Sin pago en línea: pagas en el consultorio.</p>
+      </section>
+    </form>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 import { useState, useEffect } from 'react';
 import { Menu, X } from 'lucide-react';
-import { NAVIGATION, LINKS } from '../constants/links';
+import { NAVIGATION, BOOKING_LINK } from '../constants/links';
 import Logo from '../assets/logo.svg';
 
 const Navbar = () => {
@@ -40,12 +40,10 @@ const Navbar = () => {
                         </a>
                     ))}
                     <a
-                        href={LINKS.whatsapp}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                        {...BOOKING_LINK}
                         className="bg-[#2A9D8F] text-white px-6 py-2.5 rounded-full font-semibold shadow-lg hover:shadow-xl hover:-translate-y-0.5 transition-all duration-300"
                     >
-                        Agendar Cita
+                        Reservar cita
                     </a>
                 </div>
 
@@ -74,13 +72,11 @@ const Navbar = () => {
                         </a>
                     ))}
                     <a
-                        href={LINKS.whatsapp}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                        {...BOOKING_LINK}
                         onClick={() => setIsOpen(false)}
                         className="bg-[#2A9D8F] text-white text-center px-6 py-3 rounded-xl font-semibold shadow-md active:scale-95 transition-all"
                     >
-                        Agendar Cita
+                        Reservar cita
                     </a>
                 </div>
             )}

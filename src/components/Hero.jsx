@@ -1,4 +1,4 @@
-import { LINKS } from '../constants/links';
+import { BOOKING_LINK } from '../constants/links';
 import { ShieldCheck, HeartPulse } from 'lucide-react';
 import FlyerCarousel from './FlyerCarousel';
 
@@ -16,7 +16,7 @@ const Hero = () => {
                 <div className="space-y-8 animate-fade-in-up order-2 lg:order-1 flex flex-col items-center text-center lg:items-start lg:text-left">
                     <div className="inline-flex items-center space-x-2 bg-white/60 backdrop-blur-sm px-4 py-2 rounded-full border border-[#6A4C93]/10 shadow-sm">
                         <span className="w-2 h-2 rounded-full bg-[#2A9D8F] animate-ping"></span>
-                        <span className="text-sm font-medium text-[#6A4C93]">Ginecología y Obstetricia de Vanguardia</span>
+                        <span className="text-sm font-medium text-[#6A4C93]">Ginecólogo y obstetra en Ambato</span>
                     </div>
 
                     <h1 className="font-display text-5xl lg:text-7xl font-semibold leading-[1.05] text-gray-900 text-balance">
@@ -24,17 +24,15 @@ const Hero = () => {
                     </h1>
 
                     <p className="text-xl text-gray-600 max-w-lg leading-relaxed">
-                        Prevención, diagnóstico oportuno y tratamiento especializado. Tu bienestar es nuestra prioridad, con un enfoque humano y profesional.
+                        Control prenatal, parto y cesárea humanizada, prevención y tratamiento ginecológico en el Hospital Santa Inés de Ambato. Un enfoque humano y profesional en cada etapa.
                     </p>
 
                     <div className="flex flex-col sm:flex-row gap-4 w-full sm:w-auto justify-center lg:justify-start">
                         <a
-                            href={LINKS.whatsapp}
-                            target="_blank"
-                            rel="noopener noreferrer"
+                            {...BOOKING_LINK}
                             className="bg-[#2A9D8F] text-white px-8 py-4 rounded-2xl font-bold text-lg shadow-xl shadow-[#2A9D8F]/30 hover:shadow-2xl hover:-translate-y-1 transition-all duration-300 text-center"
                         >
-                            Agendar Cita
+                            Reservar cita
                         </a>
                         <a
                             href="#servicios"

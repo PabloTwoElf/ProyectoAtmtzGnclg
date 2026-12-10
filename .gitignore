@@ -127,3 +127,4 @@ next-env.d.ts
 *.pem
 *.p12
 *.pfx
+.env*

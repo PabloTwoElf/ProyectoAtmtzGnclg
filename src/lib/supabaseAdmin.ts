@@ -22,6 +22,14 @@ export interface Appointment {
 
 let supabaseAdminInstance: SupabaseClient | null = null;
 
+/** true si el servidor tiene URL y service role key de Supabase. */
+export function isSupabaseReady(): boolean {
+  return Boolean(
+    (process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL) &&
+      process.env.SUPABASE_SERVICE_ROLE_KEY
+  );
+}
+
 function getSupabaseAdmin(): SupabaseClient {
   if (supabaseAdminInstance) {
     return supabaseAdminInstance;

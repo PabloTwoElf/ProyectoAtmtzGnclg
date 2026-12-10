@@ -1,260 +1,68 @@
-# Clínica Ginecológica - Sistema de Reservas
+# Dr. Álex Criollo — Ginecólogo en Ambato
 
-Sistema de gestión de citas médicas con integración de pagos PayPal y calendario Google.
+Landing + reserva de citas en línea + panel del doctor. Next.js 14 (App Router), Tailwind, Supabase, Vercel.
 
-## 🚀 Deploy en Vercel
+- Web: https://ginecac.vercel.app (proyecto `ginecac` en Vercel, se despliega con cada push a `main`)
+- Reservar: `/reservar` · Panel del doctor: `/admin`
 
-### Prerequisitos
-
-1. Cuenta en [Vercel](https://vercel.com)
-2. Cuenta en [Supabase](https://supabase.com)
-3. Cuenta de desarrollador en [PayPal](https://developer.paypal.com)
-4. (Opcional) Proyecto en [Google Cloud](https://console.cloud.google.com)
-
----
-
-### 📋 Variables de Entorno Requeridas
-
-#### Mínimo para Deploy Inicial (OBLIGATORIAS)
+## Puesta en marcha (una sola vez)
 
 ```bash
-# Supabase
-NEXT_PUBLIC_SUPABASE_URL=https://xxxxx.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiI...
-SUPABASE_SERVICE_ROLE_KEY=eyJhbGciOiJIUzI1NiI...
-
-# PayPal
-NEXT_PUBLIC_PAYPAL_CLIENT_ID=AbCdEf123...
-PAYPAL_CLIENT_SECRET=EFGhIj789...
-PAYPAL_MODE=sandbox
+npm run configurar
 ```
 
-#### Post-Deploy (se agregan después)
+Pide la URL y la clave *service_role* de Supabase y la contraseña del panel. Copia `supabase/schema.sql` al
+portapapeles y abre el editor SQL de Supabase para pegarlo. Después guarda las variables en Vercel, vuelve a desplegar
+producción y comprueba que la reserva responda. `npm run configurar -- --prueba` muestra lo que haría sin cambiar nada.
+
+Mientras Supabase no esté configurado en Vercel, los botones "Reservar cita" siguen yendo a WhatsApp
+(se cambian solos a `/reservar` en el siguiente despliegue con las claves; ver `next.config.js`).
+
+### Variables de entorno (Vercel)
+
+| Variable | Para qué |
+|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | URL del proyecto de Supabase |
+| `SUPABASE_SERVICE_ROLE_KEY` | Clave de servidor de Supabase (nunca en el navegador) |
+| `ADMIN_API_KEY` | Contraseña del panel `/admin` |
+| `NEXT_PUBLIC_SITE_URL` | Dominio público (canonical, sitemap, JSON-LD). Por defecto `https://ginecac.vercel.app` |
+| `NEXT_PUBLIC_GTM_ID` | Contenedor de Google Tag Manager. Por defecto `GTM-PJBP95BD`; vacío lo apaga |
+| `NEXT_PUBLIC_GA_ID` | GA4 directo (`G-…`). Solo si GA4 **no** está dentro de GTM, para no contar doble |
+| `NEXT_PUBLIC_GSC_TOKEN` | Verificación de Google Search Console (opcional) |
+| `GOOGLE_REVIEW_URL` | Enlace "Pedir reseñas" de Google Business; `/resena` redirige ahí (para QR) |
+| `RESERVAS_ONLINE=0` | Apaga la reserva en línea aunque Supabase esté configurado |
+
+### Google (en este orden)
+
+1. Dominio propio apuntando a Vercel (y `NEXT_PUBLIC_SITE_URL` con ese dominio).
+2. Google Business Profile: categoría "Ginecólogo", secundaria obstetricia. Mismo nombre, dirección y teléfono que la web.
+3. Search Console: verificar y enviar `/sitemap.xml`.
+4. En GTM/GA4 marcar como eventos clave `reserva_enviada`, `whatsapp_click` y `call_click`.
+   Otros eventos: `reserva_click`, `directions_click`, `social_click`, `review_click`.
+   Nunca se envían nombre, cédula, teléfono ni motivo de consulta.
+5. Reseñas: pedirlas a todas las pacientes por igual (QR a `/resena`).
+
+## Qué hace cada parte
+
+- **Reserva** (`/reservar` → `POST /api/reservas`): motivo, día, hora, nombre, cédula y WhatsApp en una sola pantalla.
+  Sin pago en línea. Queda "Por confirmar" hasta que el doctor la confirma.
+- **Horario**: sale de `OFFICE_HOURS` en `src/constants/links.js` (única fuente: web, Google y turnos).
+  Reglas de reserva (cada cuánto hay turno, anticipación) en `src/config/business.ts`. Hora de Ambato (UTC-5).
+- **Panel** (`/admin`): agenda semanal, confirmar / atendida / cancelar, mensaje de WhatsApp listo para la paciente,
+  bloquear días u horas, y publicaciones.
+- **Publicaciones**: el doctor pega el enlace del post de Instagram/Facebook/TikTok y sube la imagen; en la web
+  la tarjeta abre el post original.
+- **SEO**: `src/lib/site.ts` (textos), `src/components/JsonLd.tsx` (ficha de médico), `src/app/sitemap.ts`,
+  `src/app/robots.ts`, `public/og.jpg` (imagen al compartir).
+- **Cookies**: GTM/GA4 solo cargan si la visita acepta (`src/components/Analytics.tsx`).
+- **Base de datos**: `supabase/schema.sql` se puede ejecutar las veces que haga falta (no borra datos) y activa RLS.
+
+## Desarrollo local
 
 ```bash
-PAYPAL_WEBHOOK_ID=WH-xxxxx
+npm install
+npm run dev
 ```
 
-#### Opcionales (funcionalidades adicionales)
-
-```bash
-# Google Calendar
-GOOGLE_CLIENT_EMAIL=xxx@xxx.iam.gserviceaccount.com
-GOOGLE_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----\n"
-GOOGLE_CALENDAR_ID=xxx@group.calendar.google.com
-
-# OpenAI
-OPENAI_API_KEY=sk-proj-...
-
-# Admin
-ADMIN_API_KEY=tu-clave-secreta
-```
-
----
-
-### 🔧 Pasos de Deploy
-
-#### 1. Preparar Supabase
-
-```bash
-# Ir a: https://app.supabase.com
-# 1. Crear nuevo proyecto
-# 2. Ir a Settings > API
-# 3. Copiar:
-#    - URL (NEXT_PUBLIC_SUPABASE_URL)
-#    - anon/public key (NEXT_PUBLIC_SUPABASE_ANON_KEY)
-#    - service_role key (SUPABASE_SERVICE_ROLE_KEY)
-```
-
-#### 2. Configurar PayPal
-
-```bash
-# Ir a: https://developer.paypal.com/dashboard
-# 1. Crear App en "Sandbox" o "Live"
-# 2. Copiar:
-#    - Client ID (NEXT_PUBLIC_PAYPAL_CLIENT_ID)
-#    - Secret (PAYPAL_CLIENT_SECRET)
-# 3. Guardar PAYPAL_MODE=sandbox (o "live")
-```
-
-#### 3. Deploy en Vercel
-
-```bash
-# Opción A: Desde la web
-# 1. Ir a: https://vercel.com/new
-# 2. Importar repositorio: ElPaul593/ProyectoAtmtzGnclg
-# 3. Framework Preset: Next.js (detectado automáticamente)
-# 4. Root Directory: ./
-# 5. NO cambiar Build/Output settings
-
-# Opción B: Desde CLI
-npm i -g vercel
-vercel login
-vercel
-```
-
-#### 4. Configurar Variables de Entorno en Vercel
-
-```bash
-# En el dashboard de Vercel:
-# 1. Project Settings > Environment Variables
-# 2. Agregar TODAS las variables obligatorias (ver arriba)
-# 3. Seleccionar ambientes: Production, Preview, Development
-# 4. Save
-```
-
-#### 5. Trigger Deploy
-
-```bash
-# Opción A: Desde dashboard
-# Deployments > ... > Redeploy
-
-# Opción B: Push a git
-git push origin main
-```
-
-#### 6. Verificar Deploy Exitoso
-
-```bash
-# 1. Esperar que termine el build (2-3 min)
-# 2. Verificar logs: no debe haber errores
-# 3. Abrir la URL: https://tu-proyecto.vercel.app
-# 4. Probar endpoint de salud:
-curl https://tu-proyecto.vercel.app/api/paypal/webhook
-# Debe responder: { "status": "pending", "message": "..." }
-```
-
----
-
-### 🔗 Configurar PayPal Webhook (POST-DEPLOY)
-
-**IMPORTANTE:** Esto se hace DESPUÉS del primer deploy exitoso.
-
-#### 1. Obtener URL del webhook
-
-```bash
-# Tu URL de producción:
-https://tu-proyecto.vercel.app/api/paypal/webhook
-```
-
-#### 2. Crear webhook en PayPal
-
-```bash
-# Ir a: https://developer.paypal.com/dashboard/webhooks
-# (Asegúrate de estar en Sandbox o Live según PAYPAL_MODE)
-
-# 1. Click "Create Webhook"
-# 2. Webhook URL: https://tu-proyecto.vercel.app/api/paypal/webhook
-# 3. Event types:
-#    ✓ Payment capture completed
-#    ✓ Payment capture denied
-#    ✓ Payment capture refunded
-# 4. Save
-# 5. Copiar el "Webhook ID" (WH-xxxxx)
-```
-
-#### 3. Agregar Webhook ID a Vercel
-
-```bash
-# En Vercel dashboard:
-# 1. Settings > Environment Variables
-# 2. Add New:
-#    Key: PAYPAL_WEBHOOK_ID
-#    Value: WH-xxxxx (copiado de PayPal)
-#    Environments: Production, Preview
-# 3. Save
-```
-
-#### 4. Redeploy
-
-```bash
-# Vercel redeployará automáticamente
-# O forzar: Deployments > ... > Redeploy
-
-# Verificar configuración:
-curl https://tu-proyecto.vercel.app/api/paypal/webhook
-# Debe responder: { "status": "configured", "message": "..." }
-```
-
----
-
-### 🧪 Probar Integración PayPal
-
-#### En Sandbox
-
-```bash
-# 1. Crear orden de pago en tu app
-# 2. Usar cuenta de prueba PayPal:
-#    - Buyer: sb-xxxxx@personal.example.com
-#    - Password: (generada en PayPal sandbox)
-# 3. Completar pago
-# 4. Verificar webhook en logs de Vercel:
-#    Runtime Logs > Filter: "/api/paypal/webhook"
-```
-
----
-
-### 🐛 Troubleshooting
-
-#### Error: "Module not found" durante build
-
-```bash
-# Verificar que todas las importaciones usen rutas correctas
-# Ejemplo: import { env } from '@/lib/env'
-# Si falla, revisar tsconfig.json > paths
-```
-
-#### Error: "Variable XXX is required"
-
-```bash
-# Esto es ESPERADO en runtime si falta configuración
-# NO debe fallar en build, solo al usar la funcionalidad
-# Verificar:
-# 1. La variable está en Vercel (Settings > Env Variables)
-# 2. El redeploy se ejecutó después de agregar la variable
-```
-
-#### Webhook no recibe eventos
-
-```bash
-# 1. Verificar URL en PayPal dashboard
-# 2. Verificar PAYPAL_WEBHOOK_ID en Vercel
-# 3. Ver logs en Vercel: Runtime Logs
-# 4. Probar manualmente:
-curl -X POST https://tu-app.vercel.app/api/paypal/webhook \
-  -H "Content-Type: application/json" \
-  -d '{"event_type":"TEST"}'
-```
-
-#### Error 503 en webhook
-
-```bash
-# Esto es NORMAL si PAYPAL_WEBHOOK_ID no está configurado
-# Solución: seguir paso 6 (Configurar PayPal Webhook)
-```
-
----
-
-### 📊 Monitoreo
-
-#### Logs en Vercel
-
-```bash
-# Dashboard > Logs
-# - Build Logs: errores durante npm run build
-# - Runtime Logs: errores en ejecución (API routes)
-# - Filter por ruta: /api/paypal/webhook
-```
-
-#### Verificar variables
-
-```bash
-# Dashboard > Settings > Environment Variables
-# - Verificar que estén todas las requeridas
-# - Verificar que estén en Production Y Preview
-```
-
----
-
-### 📦 Estructura del Proyecto
-
+Las rutas antiguas de PayPal y transferencia (`/api/paypal/*`, `/api/appointments`, `/payment/*`) siguen en el código
+pero ya no se usan desde la web.

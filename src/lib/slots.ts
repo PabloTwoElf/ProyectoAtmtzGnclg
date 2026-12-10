@@ -1,131 +1,115 @@
-import { supabaseAdmin, Appointment } from './supabaseAdmin';
+import { supabaseAdmin } from './supabaseAdmin';
 import { logger } from './logger';
 import { BUSINESS_CONFIG } from '../config/business';
+import {
+  addDays,
+  blocksForDate,
+  clinicDateOf,
+  clinicIso,
+  dayRange,
+  isClosedDate,
+  minutesOf,
+  todayInClinic,
+} from './schedule';
 
-/**
- * Generar slots disponibles para una fecha y servicio
- */
-export async function getAvailableSlots(
-  date: string,
-  serviceId: string
-): Promise<string[]> {
-  try {
-    // Verificar que no sea un día cerrado
-    if (BUSINESS_CONFIG.closedDates.includes(date)) {
-      return [];
-    }
+/** Estados que ocupan el horario. */
+export const ACTIVE_STATUSES = ['PENDING', 'CONFIRMED', 'AWAITING_TRANSFER'];
 
-    // Verificar que sea un día laborable
-    const dayOfWeek = new Date(date).getDay();
-    if (!BUSINESS_CONFIG.workingDays.includes(dayOfWeek)) {
-      return [];
-    }
-
-    // Obtener el servicio
-    const { data: service, error: serviceError } = await supabaseAdmin
-      .from('services')
-      .select('duration_minutes')
-      .eq('id', serviceId)
-      .eq('is_active', true)
-      .single();
-
-    if (serviceError || !service) {
-      logger.error({ serviceId, error: serviceError }, 'Service not found');
-      return [];
-    }
-
-    // Generar todos los slots posibles
-    const allSlots = generateDaySlots(date, service.duration_minutes);
-
-    // Obtener citas existentes
-    const { data: existingAppointments, error: appointmentsError } =
-      await supabaseAdmin
-        .from('appointments')
-        .select('start_at, end_at')
-        .gte('start_at', `${date}T00:00:00`)
-        .lt('start_at', `${date}T23:59:59`)
-        .in('status', ['PENDING', 'CONFIRMED', 'AWAITING_TRANSFER']);
-
-    if (appointmentsError) {
-      logger.error({ error: appointmentsError }, 'Error fetching appointments');
-      throw appointmentsError;
-    }
-
-    // Filtrar slots ocupados
-    const availableSlots = allSlots.filter((slot) => {
-      const slotStart = new Date(slot);
-      const slotEnd = new Date(slotStart.getTime() + service.duration_minutes * 60000);
-
-      // Verificar si el slot está en el pasado
-      const now = new Date();
-      const minimumTime = new Date(
-        now.getTime() + BUSINESS_CONFIG.minimumAdvanceBooking * 60 * 60000
-      );
-      if (slotStart < minimumTime) {
-        return false;
-      }
-
-      // Verificar solapamiento con citas existentes
-      const hasOverlap = existingAppointments?.some((apt) => {
-        const aptStart = new Date(apt.start_at);
-        const aptEnd = new Date(apt.end_at);
-        return slotStart < aptEnd && slotEnd > aptStart;
-      });
-
-      return !hasOverlap;
-    });
-
-    return availableSlots;
-  } catch (error) {
-    logger.error({ error, date, serviceId }, 'Error getting available slots');
-    throw error;
-  }
+interface TimeRange {
+  start_at: string;
+  end_at: string;
 }
 
-/**
- * Generar slots para un día completo
- */
-function generateDaySlots(date: string, durationMinutes: number): string[] {
-  const slots: string[] = [];
-  const { workingHours, slotDuration } = BUSINESS_CONFIG;
+async function fetchOverlapping(table: 'appointments' | 'blocked_slots', from: string, to: string): Promise<TimeRange[]> {
+  let query = supabaseAdmin
+    .from(table)
+    .select('start_at, end_at')
+    .lt('start_at', to)
+    .gt('end_at', from);
 
-  for (let hour = workingHours.start; hour < workingHours.end; hour++) {
-    for (let minute = 0; minute < 60; minute += slotDuration) {
-      const slotTime = `${date}T${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}:00`;
-      
-      // Verificar que el slot + duración del servicio no exceda el horario
-      const slotDate = new Date(slotTime);
-      const endDate = new Date(slotDate.getTime() + durationMinutes * 60000);
-      const endHour = endDate.getHours();
-      
-      if (endHour <= workingHours.end) {
-        slots.push(slotTime);
-      }
-    }
+  if (table === 'appointments') {
+    query = query.in('status', ACTIVE_STATUSES);
   }
 
-  return slots;
-}
-
-/**
- * Verificar si un slot está disponible
- */
-export async function isSlotAvailable(
-  startAt: string,
-  durationMinutes: number
-): Promise<boolean> {
-  const endAt = new Date(new Date(startAt).getTime() + durationMinutes * 60000).toISOString();
-
-  const { data, error } = await supabaseAdmin
-    .from('appointments')
-    .select('id')
-    .in('status', ['PENDING', 'CONFIRMED', 'AWAITING_TRANSFER'])
-    .or(`and(start_at.lt.${endAt},end_at.gt.${startAt})`);
-
+  const { data, error } = await query;
   if (error) {
-    logger.error({ error }, 'Error checking slot availability');
+    logger.error({ error, table }, 'Error fetching busy ranges');
     throw error;
   }
+  return data ?? [];
+}
 
-  return !data || data.length === 0;
+/**
+ * Turnos libres de un día (YYYY-MM-DD, calendario de Ambato) para un servicio.
+ * Devuelve instantes ISO con zona de Ambato, p. ej. "2026-12-15T16:00:00-05:00".
+ */
+export async function getAvailableSlots(date: string, serviceId: string): Promise<string[]> {
+  const today = todayInClinic();
+  if (date < today || date > addDays(today, BUSINESS_CONFIG.maximumAdvanceBooking)) return [];
+  if (isClosedDate(date)) return [];
+
+  const blocks = blocksForDate(date);
+  if (blocks.length === 0) return [];
+
+  const { data: service, error: serviceError } = await supabaseAdmin
+    .from('services')
+    .select('duration_minutes')
+    .eq('id', serviceId)
+    .eq('is_active', true)
+    .maybeSingle();
+
+  if (serviceError) {
+    logger.error({ serviceId, error: serviceError }, 'Error fetching service');
+    throw serviceError;
+  }
+  if (!service) return [];
+
+  const duration: number = service.duration_minutes;
+  const { from, to } = dayRange(date);
+  const [appointments, blocked] = await Promise.all([
+    fetchOverlapping('appointments', from, to),
+    fetchOverlapping('blocked_slots', from, to),
+  ]);
+
+  const taken = [...appointments, ...blocked].map((range) => [
+    Date.parse(range.start_at),
+    Date.parse(range.end_at),
+  ]);
+  const earliest = Date.now() + BUSINESS_CONFIG.minimumAdvanceBooking * 60 * 60 * 1000;
+
+  const slots = new Set<string>();
+  for (const block of blocks) {
+    const blockEnd = minutesOf(block.end);
+    for (let minute = minutesOf(block.start); minute + duration <= blockEnd; minute += BUSINESS_CONFIG.slotDuration) {
+      const iso = clinicIso(date, minute);
+      const start = Date.parse(iso);
+      const end = start + duration * 60 * 1000;
+      if (start < earliest) continue;
+      if (taken.some(([takenStart, takenEnd]) => start < takenEnd && end > takenStart)) continue;
+      slots.add(iso);
+    }
+  }
+
+  return Array.from(slots).sort();
+}
+
+/** true si `startAt` es uno de los turnos libres de ese día para ese servicio. */
+export async function isSlotBookable(startAt: string, serviceId: string): Promise<boolean> {
+  const requested = Date.parse(startAt);
+  if (Number.isNaN(requested)) return false;
+  const slots = await getAvailableSlots(clinicDateOf(startAt), serviceId);
+  return slots.some((slot) => Date.parse(slot) === requested);
+}
+
+/**
+ * Comprobación simple de solapamiento (la usa el flujo antiguo con PayPal en /api/appointments).
+ */
+export async function isSlotAvailable(startAt: string, durationMinutes: number): Promise<boolean> {
+  const start = new Date(startAt).toISOString();
+  const end = new Date(Date.parse(startAt) + durationMinutes * 60000).toISOString();
+  const [appointments, blocked] = await Promise.all([
+    fetchOverlapping('appointments', start, end),
+    fetchOverlapping('blocked_slots', start, end),
+  ]);
+  return appointments.length === 0 && blocked.length === 0;
 }

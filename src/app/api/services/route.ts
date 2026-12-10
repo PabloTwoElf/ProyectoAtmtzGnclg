@@ -1,11 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabaseAdmin } from '@/lib/supabaseAdmin';
+import { isSupabaseReady, supabaseAdmin } from '@/lib/supabaseAdmin';
 import { logger } from '@/lib/logger';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
 export async function GET() {
+  if (!isSupabaseReady()) {
+    return NextResponse.json({ error: 'Reserva en línea no disponible' }, { status: 503 });
+  }
+
   try {
     const { data: services, error } = await supabaseAdmin
       .from('services')
