@@ -1,7 +1,11 @@
 import type { Metadata } from 'next';
+import Script from 'next/script';
 import { Inter, Fraunces } from 'next/font/google';
 import './globals.css';
 import { LINKS, HOSPITAL, OFFICE_HOURS } from '../constants/links';
+
+// Contenedor de Google Tag Manager (las etiquetas se gestionan desde tagmanager.google.com)
+const GTM_ID = 'GTM-PJBP95BD';
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-body' });
 const fraunces = Fraunces({
@@ -92,6 +96,16 @@ export default function RootLayout({
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        />
+        <Script id="gtm-init" strategy="afterInteractive">
+          {`window.dataLayer = window.dataLayer || [];
+function gtag(){dataLayer.push(arguments);}
+gtag('js', new Date());`}
+        </Script>
+        <Script
+          id="gtm"
+          strategy="afterInteractive"
+          src={`https://www.googletagmanager.com/gtm.js?id=${GTM_ID}`}
         />
         {children}
       </body>
