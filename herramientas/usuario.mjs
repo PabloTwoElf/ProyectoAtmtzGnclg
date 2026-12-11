@@ -1,7 +1,10 @@
 #!/usr/bin/env node
 /**
- * npm run usuario -- correo@ejemplo.com "Nombre" [asistente]
+ * Lo normal es dar acceso desde el panel (Equipo → Dar acceso). Esto es el plan B desde la terminal:
+ *
+ * npm run usuario -- correo@ejemplo.com "Nombre" [admin|doctor|asistente]
  *   Crea un usuario del panel o le cambia la contraseña (la pide sin mostrarla).
+ *   A una cuenta que ya existe solo se le cambia el nombre o el rol si los escribes.
  * npm run usuario -- correo@ejemplo.com --desactivar
  *   Le quita el acceso sin borrar nada.
  *
@@ -22,11 +25,12 @@ const fail = (text) => {
 
 const email = (emailArg || '').trim().toLowerCase();
 if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-  fail('Uso: npm run usuario -- correo@ejemplo.com "Nombre" [asistente]   ·   --desactivar para quitar el acceso');
+  fail('Uso: npm run usuario -- correo@ejemplo.com "Nombre" [admin|doctor|asistente]   ·   --desactivar para quitar el acceso');
 }
+const ROLES = ['admin', 'doctor', 'asistente'];
 const deactivate = rest.includes('--desactivar');
-const role = rest.includes('asistente') ? 'asistente' : 'doctor';
-const name = rest.find((a) => !a.startsWith('--') && a !== 'asistente' && a !== 'doctor');
+const roleArg = rest.find((a) => ROLES.includes(a));
+const name = rest.find((a) => !a.startsWith('--') && !ROLES.includes(a));
 
 const entries = readEnvFile(join(ROOT, '.env.local'));
 const url = pick(entries, 'NEXT_PUBLIC_SUPABASE_URL').replace(/\/+$/, '');
@@ -82,10 +86,20 @@ while (!password) {
   password = first;
 }
 
+const existing = await api(`staff_users?select=id,role&email=eq.${encodeURIComponent(email)}`);
+const current = Array.isArray(existing.body) ? existing.body[0] : null;
+const role = roleArg || current?.role || 'doctor';
 const res = await api('staff_users?on_conflict=email', {
   method: 'POST',
   headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
-  body: JSON.stringify({ email, name: name || email.split('@')[0], role, active: true, password_hash: await hashPassword(password) }),
+  body: JSON.stringify({
+    email,
+    ...(name || !current ? { name: name || email.split('@')[0] } : {}),
+    role,
+    active: true,
+    must_change_password: false,
+    password_hash: await hashPassword(password),
+  }),
 });
 if (!res.ok) fail(`Supabase respondió ${res.status}: ${res.body?.message ?? ''}`);
 console.log(`\x1b[32m✓\x1b[0m ${email} (${role}) puede entrar en /admin`);

@@ -5,6 +5,8 @@
  * Formato: base64url(JSON del contenido) "." base64url(firma)
  */
 
+import type { StaffRole } from './roles';
+
 export const SESSION_COOKIE = 'gyneac_session';
 export const SESSION_HOURS = 12;
 
@@ -12,7 +14,9 @@ export interface SessionPayload {
   sub: string;
   email: string;
   name: string;
-  role: 'doctor' | 'asistente';
+  role: StaffRole;
+  /** Huella de la contraseña: si la contraseña cambia, las demás sesiones dejan de valer. */
+  pv?: string;
   /** segundos desde 1970 */
   iat: number;
   exp: number;
@@ -43,7 +47,7 @@ async function hmacKey(secret: string): Promise<CryptoKey> {
 }
 
 export async function signSession(
-  user: Pick<SessionPayload, 'sub' | 'email' | 'name' | 'role'>,
+  user: Pick<SessionPayload, 'sub' | 'email' | 'name' | 'role' | 'pv'>,
   secret: string,
   now: number = Date.now()
 ): Promise<string> {

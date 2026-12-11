@@ -7,7 +7,7 @@ import { existsSync, promises as fs, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { hashPassword } from '../auth/password';
-import { conflict } from '../errors';
+import { badRequest, conflict } from '../errors';
 import { DOCTOR } from '@/config/clinic';
 import { clinicDateOf, todayInClinic } from '@/lib/schedule';
 import { ACTIVE_STATUSES } from '@/lib/medical/types';
@@ -30,11 +30,12 @@ import type {
   PrescriptionInput,
   PrescriptionTemplate,
   Service,
+  StaffMember,
   StaffUser,
   TemplateInput,
 } from '@/lib/medical/types';
 import type { TextSamples } from '@/lib/medical/autocompletar';
-import type { InstantRange, NewPost, Repository, StoredFile } from './repository';
+import type { InstantRange, NewPost, NewStaff, Repository, StaffChange, StoredFile } from './repository';
 import type { AppointmentRow, ChargeRow, LocalDb, PrescriptionRow } from './local-types';
 import { buildSeed } from './seed';
 
@@ -112,8 +113,20 @@ async function load(): Promise<LocalDb> {
   const key = fileKey();
   if (state.cache?.key === key) return state.cache.db;
   const db = JSON.parse(readFileSync(DB_FILE, 'utf8')) as LocalDb;
+  upgradeStaff(db);
   state.cache = { key, db };
   return db;
+}
+
+/** Datos guardados con una versión anterior: campos nuevos del equipo y, si no hay administrador, lo es el primero. */
+function upgradeStaff(db: LocalDb) {
+  db.staff = (db.staff ?? []).map((s) => ({
+    ...s,
+    mustChangePassword: Boolean(s.mustChangePassword),
+    lastLoginAt: s.lastLoginAt ?? null,
+    createdAt: s.createdAt ?? null,
+  }));
+  if (db.staff.length && !db.staff.some((s) => s.role === 'admin')) db.staff[0].role = 'admin';
 }
 
 /** Lee, modifica y guarda en orden (una escritura a la vez). */
@@ -216,9 +229,12 @@ function envStaff(): Promise<StaffUser> | null {
         id: '5e0e0000-0000-4000-8000-0000000000e1',
         email,
         name: process.env.ADMIN_NAME || DOCTOR.shortName,
-        role: 'doctor' as const,
+        role: 'admin' as const,
         passwordHash,
         active: true,
+        mustChangePassword: false,
+        lastLoginAt: null,
+        createdAt: null,
       })),
     };
   }
@@ -244,8 +260,69 @@ export class LocalRepository implements Repository {
     return db.staff.find((s) => s.email.toLowerCase() === wanted) ?? null;
   }
 
-  async touchStaffLogin(): Promise<void> {
-    // En modo local no se registra el último acceso
+  async getStaff(id: string): Promise<StaffUser | null> {
+    const fromEnv = envStaff();
+    if (fromEnv) {
+      const user = await fromEnv;
+      if (user.id === id) return user;
+    }
+    const db = await load();
+    return db.staff.find((s) => s.id === id) ?? null;
+  }
+
+  async listStaff(): Promise<StaffMember[]> {
+    const db = await load();
+    const list = [...db.staff];
+    const fromEnv = envStaff();
+    if (fromEnv) {
+      const user = await fromEnv;
+      if (!list.some((s) => s.email === user.email)) list.unshift(user);
+    }
+    return list.map(({ passwordHash: _hash, ...member }) => member);
+  }
+
+  async createStaff(input: NewStaff): Promise<StaffMember> {
+    const email = input.email.trim().toLowerCase();
+    const fromEnv = envStaff();
+    if (fromEnv && (await fromEnv).email === email) throw conflict('Ya existe una cuenta con ese correo.');
+    return mutate((db) => {
+      if (db.staff.some((s) => s.email.toLowerCase() === email)) throw conflict('Ya existe una cuenta con ese correo.');
+      const user: StaffUser = {
+        id: randomUUID(),
+        email,
+        name: input.name,
+        role: input.role,
+        passwordHash: input.passwordHash,
+        active: true,
+        mustChangePassword: input.mustChangePassword,
+        lastLoginAt: null,
+        createdAt: now(),
+      };
+      db.staff.push(user);
+      const { passwordHash: _hash, ...member } = user;
+      return member;
+    });
+  }
+
+  async updateStaff(id: string, change: StaffChange): Promise<StaffMember | null> {
+    const fromEnv = envStaff();
+    if (fromEnv && (await fromEnv).id === id) {
+      throw badRequest('Esta cuenta sale de ADMIN_EMAIL y ADMIN_PASSWORD en .env.local: cámbiala allí.');
+    }
+    return mutate((db) => {
+      const user = db.staff.find((s) => s.id === id);
+      if (!user) return null;
+      Object.assign(user, Object.fromEntries(Object.entries(change).filter(([, value]) => value !== undefined)));
+      const { passwordHash: _hash, ...member } = user;
+      return member;
+    });
+  }
+
+  async touchStaffLogin(id: string): Promise<void> {
+    await mutate((db) => {
+      const user = db.staff.find((s) => s.id === id);
+      if (user) user.lastLoginAt = now();
+    });
   }
 
   // --- Servicios

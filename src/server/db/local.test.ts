@@ -26,7 +26,7 @@ describe('repositorio local', () => {
     expect(await repo.listServices()).toHaveLength(5);
     expect((await repo.listPregnant()).length).toBe(8);
     expect((await repo.listTemplates()).length).toBe(3);
-    expect(await repo.findStaffByEmail('DOCTOR@demo.local')).toMatchObject({ role: 'doctor', active: true });
+    expect(await repo.findStaffByEmail('DOCTOR@demo.local')).toMatchObject({ role: 'admin', active: true });
   });
 
   it('busca pacientes sin importar tildes ni mayúsculas', async () => {

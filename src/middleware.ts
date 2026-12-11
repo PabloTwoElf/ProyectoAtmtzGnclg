@@ -19,6 +19,12 @@ export async function middleware(request: NextRequest) {
   const session = await verifySession(request.cookies.get(SESSION_COOKIE)?.value, authSecret());
 
   if (pathname === LOGIN) {
+    // ?salir: la sesión ya no vale (acceso quitado o contraseña cambiada en otro equipo): se borra y se muestra el login
+    if (request.nextUrl.searchParams.has('salir')) {
+      const response = NextResponse.next();
+      response.cookies.delete(SESSION_COOKIE);
+      return response;
+    }
     if (session) return NextResponse.redirect(new URL(safeNext(request.nextUrl.searchParams.get('next')), request.url));
     return NextResponse.next();
   }

@@ -33,6 +33,7 @@ import { NewAppointmentModal, type NewAppointmentDefaults } from '@/components/a
 import { prepareUpload, uploadError } from '@/components/admin/files';
 import { EvolutionModal } from '@/components/admin/patients/EvolutionModal';
 import { PatientFormModal } from '@/components/admin/patients/PatientFormModal';
+import { useSesion } from '@/components/admin/sesion';
 import { prescriptionFileName, prescriptionPdf, sharePdf } from '@/components/admin/pdf';
 import {
   Badge,
@@ -77,11 +78,14 @@ interface Detail {
 }
 
 type Tab = 'resumen' | 'consultas' | 'archivos' | 'recetas' | 'cobros' | 'citas';
+const CLINICAL_TABS: Tab[] = ['consultas', 'archivos', 'recetas'];
 
 export default function PatientPage({ params }: { params: { id: string } }) {
   const router = useRouter();
   const toast = useToast();
   const { data, error, loading, reload } = useApi<Detail>(`/api/admin/patients/${params.id}`);
+  // La asistente ve la ficha, los cobros y las citas, pero no las consultas, los archivos ni las recetas
+  const clinica = useSesion().puede('clinica');
   const [tab, setTab] = useState<Tab>('resumen');
   const [editing, setEditing] = useState(false);
   const [evolutionModal, setEvolutionModal] = useState<{ evolution: Evolution | null; appointmentId: string | null } | null>(null);
@@ -90,13 +94,14 @@ export default function PatientPage({ params }: { params: { id: string } }) {
   // ?evolucion=1&cita=… abre "Nueva consulta" (desde la agenda)
   useEffect(() => {
     const search = new URLSearchParams(window.location.search);
-    if (search.get('evolucion') === '1') {
+    if (search.get('evolucion') === '1' && clinica) {
       setEvolutionModal({ evolution: null, appointmentId: search.get('cita') });
       setTab('consultas');
       window.history.replaceState(null, '', window.location.pathname);
     }
     const t = search.get('tab') as Tab | null;
-    if (t) setTab(t);
+    if (t && (clinica || !CLINICAL_TABS.includes(t))) setTab(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   if (error) {
@@ -181,9 +186,11 @@ export default function PatientPage({ params }: { params: { id: string } }) {
             <Button variant="outline" icon={Pencil} onClick={() => setEditing(true)}>
               Editar ficha
             </Button>
-            <Button icon={Stethoscope} onClick={() => setEvolutionModal({ evolution: null, appointmentId: null })}>
-              Nueva consulta
-            </Button>
+            {clinica && (
+              <Button icon={Stethoscope} onClick={() => setEvolutionModal({ evolution: null, appointmentId: null })}>
+                Nueva consulta
+              </Button>
+            )}
           </div>
         </div>
         <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
@@ -195,9 +202,11 @@ export default function PatientPage({ params }: { params: { id: string } }) {
           >
             Agendar cita
           </Button>
-          <ButtonLink href={`/admin/recetas?paciente=${patient.id}`} variant="secondary" size="sm" icon={Pill}>
-            Nueva receta
-          </ButtonLink>
+          {clinica && (
+            <ButtonLink href={`/admin/recetas?paciente=${patient.id}`} variant="secondary" size="sm" icon={Pill}>
+              Nueva receta
+            </ButtonLink>
+          )}
           <ButtonLink href={`/admin/facturacion?paciente=${patient.id}`} variant="secondary" size="sm" icon={Receipt}>
             Registrar cobro
           </ButtonLink>
@@ -224,17 +233,17 @@ export default function PatientPage({ params }: { params: { id: string } }) {
         onChange={setTab}
         className="mb-4"
         tabs={[
-          { id: 'resumen', label: 'Resumen', icon: ClipboardList },
-          { id: 'consultas', label: 'Consultas', icon: Stethoscope, count: data.evolutions.length },
-          { id: 'archivos', label: 'Archivos', icon: FolderOpen, count: data.attachments.length },
-          { id: 'recetas', label: 'Recetas', icon: Pill, count: data.prescriptions.length },
-          { id: 'cobros', label: 'Cobros', icon: Receipt, count: data.charges.length },
-          { id: 'citas', label: 'Citas', icon: CalendarDays, count: data.appointments.length },
-        ]}
+          { id: 'resumen' as Tab, label: 'Resumen', icon: ClipboardList },
+          { id: 'consultas' as Tab, label: 'Consultas', icon: Stethoscope, count: data.evolutions.length },
+          { id: 'archivos' as Tab, label: 'Archivos', icon: FolderOpen, count: data.attachments.length },
+          { id: 'recetas' as Tab, label: 'Recetas', icon: Pill, count: data.prescriptions.length },
+          { id: 'cobros' as Tab, label: 'Cobros', icon: Receipt, count: data.charges.length },
+          { id: 'citas' as Tab, label: 'Citas', icon: CalendarDays, count: data.appointments.length },
+        ].filter((t) => clinica || !CLINICAL_TABS.includes(t.id))}
       />
 
       {tab === 'resumen' && <Summary data={data} />}
-      {tab === 'consultas' && (
+      {tab === 'consultas' && clinica && (
         <Evolutions
           data={data}
           onNew={() => setEvolutionModal({ evolution: null, appointmentId: null })}
@@ -242,8 +251,8 @@ export default function PatientPage({ params }: { params: { id: string } }) {
           onChanged={reload}
         />
       )}
-      {tab === 'archivos' && <Files data={data} onChanged={reload} />}
-      {tab === 'recetas' && <Prescriptions data={data} />}
+      {tab === 'archivos' && clinica && <Files data={data} onChanged={reload} />}
+      {tab === 'recetas' && clinica && <Prescriptions data={data} />}
       {tab === 'cobros' && <Charges data={data} />}
       {tab === 'citas' && <Appointments data={data} />}
 

@@ -76,7 +76,8 @@ export interface Block {
 // Equipo del consultorio (usuarios del panel)
 // ---------------------------------------------------------------------------
 
-export type StaffRole = 'doctor' | 'asistente';
+export type { StaffRole } from '@/lib/auth/roles';
+import type { StaffRole } from '@/lib/auth/roles';
 
 export interface StaffUser {
   id: string;
@@ -85,7 +86,14 @@ export interface StaffUser {
   role: StaffRole;
   passwordHash: string;
   active: boolean;
+  /** Entró con una contraseña temporal: el panel le pide crear la suya. */
+  mustChangePassword: boolean;
+  lastLoginAt?: string | null;
+  createdAt?: string | null;
 }
+
+/** Lo que se muestra del equipo (nunca el hash de la contraseña). */
+export type StaffMember = Omit<StaffUser, 'passwordHash'>;
 
 // ---------------------------------------------------------------------------
 // Pacientes e historia clínica

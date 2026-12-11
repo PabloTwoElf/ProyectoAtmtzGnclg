@@ -3,7 +3,7 @@
  * Formato guardado: scrypt$N$r$p$salBase64$hashBase64
  * herramientas/lib/clave.mjs usa el mismo formato para crear usuarios desde la terminal.
  */
-import { randomBytes, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, randomInt, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto';
 
 const N = 16384;
 const R = 8;
@@ -42,4 +42,19 @@ let dummyHash: Promise<string> | null = null;
 export function dummyPasswordHash(): Promise<string> {
   dummyHash ??= hashPassword(randomBytes(16).toString('hex'));
   return dummyHash;
+}
+
+/** Huella corta del hash guardado: va en la sesión y cambia cuando cambia la contraseña. */
+export function passwordVersion(storedHash: string): string {
+  return createHash('sha256').update(storedHash).digest('base64url').slice(0, 16);
+}
+
+/** Contraseña temporal fácil de dictar (sin 0/o ni 1/l/i): xxxx-xxxx-xxxx, siempre con letras y números. */
+const TEMP_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
+export function temporaryPassword(): string {
+  for (;;) {
+    const chars = Array.from({ length: 12 }, () => TEMP_ALPHABET[randomInt(TEMP_ALPHABET.length)]).join('');
+    const password = `${chars.slice(0, 4)}-${chars.slice(4, 8)}-${chars.slice(8)}`;
+    if (/[a-z]/.test(password) && /\d/.test(password)) return password;
+  }
 }

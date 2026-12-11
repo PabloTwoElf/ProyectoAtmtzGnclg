@@ -31,7 +31,7 @@ export async function api<T = any>(
     throw new ApiError('Sin conexión. Revisa tu internet e intenta de nuevo.', 0);
   }
   if (response.status === 401 && !path.startsWith('/api/admin/auth/')) {
-    window.location.href = `/admin/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`;
+    window.location.href = `/admin/login?salir=1&next=${encodeURIComponent(window.location.pathname + window.location.search)}`;
     throw new ApiError('Tu sesión expiró. Vuelve a ingresar.', 401);
   }
   const data = await response.json().catch(() => ({}));

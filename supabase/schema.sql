@@ -46,7 +46,10 @@ $$;
 -- ---------------------------------------------------------------------
 -- 1. Equipo del consultorio (usuarios del panel /admin)
 --    Las contraseñas se guardan con scrypt (nunca en texto plano).
---    El primer usuario lo crea: npm run configurar
+--    El primer usuario (administrador) lo crea: npm run configurar
+--    Los demás se dan de alta en el panel: Equipo → Dar acceso.
+--    Roles: admin (todo + equipo) · doctor (todo menos equipo) ·
+--           asistente (sin consultas, archivos ni recetas)
 -- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS staff_users (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -54,15 +57,21 @@ CREATE TABLE IF NOT EXISTS staff_users (
   name VARCHAR(120) NOT NULL,
   role VARCHAR(20) NOT NULL DEFAULT 'doctor',
   password_hash TEXT NOT NULL,
+  must_change_password BOOLEAN NOT NULL DEFAULT false,
   active BOOLEAN NOT NULL DEFAULT true,
   last_login_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
-DO $$ BEGIN
-  ALTER TABLE staff_users ADD CONSTRAINT staff_users_role_check CHECK (role IN ('doctor', 'asistente'));
-EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+-- Bases creadas con una versión anterior (igual que supabase/migraciones/2026-12-11-equipo.sql)
+ALTER TABLE staff_users ADD COLUMN IF NOT EXISTS must_change_password BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE staff_users DROP CONSTRAINT IF EXISTS staff_users_role_check;
+ALTER TABLE staff_users ADD CONSTRAINT staff_users_role_check CHECK (role IN ('admin', 'doctor', 'asistente'));
+-- Si todavía no hay administrador, lo es el primer usuario creado
+UPDATE staff_users SET role = 'admin'
+WHERE id = (SELECT id FROM staff_users ORDER BY created_at LIMIT 1)
+  AND NOT EXISTS (SELECT 1 FROM staff_users WHERE role = 'admin');
 DO $$ BEGIN
   ALTER TABLE staff_users ADD CONSTRAINT staff_users_email_lower CHECK (email = lower(email));
 EXCEPTION WHEN duplicate_object THEN NULL; END $$;

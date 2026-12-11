@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Ban, CalendarCheck2, CheckCheck, Clock, FileHeart, IdCard, Phone, RotateCcw, Stethoscope } from 'lucide-react';
 import { api } from '../api';
+import { useSesion } from '../sesion';
 import { StatusBadge, WhatsAppButton } from '../appointment-ui';
 import { Button, ButtonLink, Field, Modal, Notice, Textarea, useToast } from '../ui';
 import { capitalizeFirst, formatDateLong, formatTime } from '@/lib/schedule';
@@ -20,6 +21,7 @@ export function AppointmentModal({
   onChanged: (appointment: AgendaItem) => void;
 }) {
   const toast = useToast();
+  const clinica = useSesion().puede('clinica');
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [notes, setNotes] = useState('');
@@ -60,9 +62,9 @@ export function AppointmentModal({
       footer={
         <>
           <ButtonLink href={`/admin/pacientes/${apt.patientId}`} variant="outline" icon={FileHeart}>
-            Historia clínica
+            {clinica ? 'Historia clínica' : 'Ficha de la paciente'}
           </ButtonLink>
-          {apt.status !== 'CANCELLED' && (
+          {apt.status !== 'CANCELLED' && clinica && (
             <ButtonLink href={`/admin/pacientes/${apt.patientId}?evolucion=1&cita=${apt.id}`} icon={Stethoscope}>
               Registrar consulta
             </ButtonLink>

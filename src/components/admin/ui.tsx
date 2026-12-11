@@ -430,6 +430,7 @@ export function Modal({
   children,
   footer,
   size = 'md',
+  dismissible = true,
 }: {
   open: boolean;
   onClose: () => void;
@@ -438,11 +439,13 @@ export function Modal({
   children: ReactNode;
   footer?: ReactNode;
   size?: keyof typeof MODAL_SIZES;
+  /** false: no se cierra con Esc, con la X ni tocando fuera (algo que hay que terminar sí o sí) */
+  dismissible?: boolean;
 }) {
   const panel = useRef<HTMLDivElement>(null);
   // onClose suele ser una función nueva en cada render: se guarda en una ref para no reiniciar el efecto
   const closeRef = useRef(onClose);
-  closeRef.current = onClose;
+  closeRef.current = dismissible ? onClose : () => undefined;
 
   useEffect(() => {
     if (!open) return;
@@ -472,7 +475,7 @@ export function Modal({
   return (
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 backdrop-blur-sm sm:items-center sm:p-4"
-      onMouseDown={(event) => event.target === event.currentTarget && onClose()}
+      onMouseDown={(event) => dismissible && event.target === event.currentTarget && onClose()}
     >
       <div
         ref={panel}
@@ -488,14 +491,16 @@ export function Modal({
             <h2 className="text-lg font-semibold text-slate-900 dark:text-white">{title}</h2>
             {subtitle && <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">{subtitle}</p>}
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
-            aria-label="Cerrar"
-          >
-            <X className="h-5 w-5" aria-hidden />
-          </button>
+          {dismissible && (
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+              aria-label="Cerrar"
+            >
+              <X className="h-5 w-5" aria-hidden />
+            </button>
+          )}
         </header>
         <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
         {footer && (

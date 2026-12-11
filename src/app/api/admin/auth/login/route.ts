@@ -1,10 +1,11 @@
 import type { NextRequest } from 'next/server';
 import { loginSchema } from '@/lib/medical/schemas';
 import { authSecret } from '@/lib/data-mode';
-import { SESSION_COOKIE, SESSION_HOURS, signSession } from '@/lib/auth/session-token';
-import { dummyPasswordHash, verifyPassword } from '@/server/auth/password';
+import { signSession } from '@/lib/auth/session-token';
+import { dummyPasswordHash, passwordVersion, verifyPassword } from '@/server/auth/password';
+import { forgetStaff } from '@/server/auth/staff';
 import { getRepo } from '@/server/db';
-import { clearRateLimit, clientIp, errorResponse, json, parseJson, rateLimit } from '@/server/http';
+import { clearRateLimit, clientIp, errorResponse, json, parseJson, rateLimit, setSessionCookie } from '@/server/http';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -39,20 +40,17 @@ export async function POST(request: NextRequest) {
     }
 
     clearRateLimit(`login-email:${email}`);
-    const token = await signSession({ sub: user.id, email: user.email, name: user.name, role: user.role }, secret);
+    forgetStaff(user.id);
+    const token = await signSession(
+      { sub: user.id, email: user.email, name: user.name, role: user.role, pv: passwordVersion(user.passwordHash) },
+      secret
+    );
     await repo.touchStaffLogin(user.id).catch(() => undefined);
 
-    const response = json({ user: { name: user.name, email: user.email, role: user.role } });
-    response.cookies.set({
-      name: SESSION_COOKIE,
-      value: token,
-      httpOnly: true,
-      sameSite: 'lax',
-      secure: request.nextUrl.protocol === 'https:',
-      path: '/',
-      maxAge: SESSION_HOURS * 3600,
+    const response = json({
+      user: { name: user.name, email: user.email, role: user.role, mustChangePassword: user.mustChangePassword },
     });
-    return response;
+    return setSessionCookie(response, request, token);
   } catch (error) {
     return errorResponse(error);
   }

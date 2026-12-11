@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { Baby, CalendarCheck2, CalendarDays, CalendarPlus, ChevronRight, DollarSign, Pill, UserPlus, Users } from 'lucide-react';
 import { useApi } from '@/components/admin/api';
+import { useSesion } from '@/components/admin/sesion';
 import { BarChart } from '@/components/admin/charts';
 import { StatusBadge, WhatsAppButton } from '@/components/admin/appointment-ui';
 import { ButtonLink, Card, EmptyState, LoadingBlock, Notice, PageHeader, StatCard } from '@/components/admin/ui';
@@ -11,6 +12,14 @@ import { daysBetween } from '@/lib/medical/obstetrics';
 import { formatDateShort, formatUsd, formatUsdCompact, relativeDays } from '@/lib/medical/format';
 import type { DashboardData } from '@/lib/medical/types';
 
+/** "Dr. Álex" para el doctor; el primer nombre para los demás ("Pablo", "Ana"). */
+function saludoPara(name: string | undefined): string {
+  if (!name) return 'bienvenido';
+  const clean = name.replace(/\s*\(demo\)\s*$/i, '').trim();
+  const title = clean.match(/^(dra?\.)\s+(\S+)/i);
+  return title ? `${title[1]} ${title[2]}` : clean.split(/\s+/)[0];
+}
+
 function greeting(): string {
   const hour = Number(new Date().toLocaleTimeString('es-EC', { hour: '2-digit', hour12: false, timeZone: 'America/Guayaquil' }));
   return hour < 12 ? 'Buenos días' : hour < 19 ? 'Buenas tardes' : 'Buenas noches';
@@ -18,11 +27,13 @@ function greeting(): string {
 
 export default function DashboardPage() {
   const { data, error, loading } = useApi<DashboardData>('/api/admin/dashboard');
+  const { user, puede } = useSesion();
+  const clinica = puede('clinica');
 
   return (
     <>
       <PageHeader
-        title={`${greeting()}, Dr. Álex`}
+        title={`${greeting()}, ${saludoPara(user?.name)}`}
         subtitle={data ? `Resumen del consultorio · ${capitalizeFirst(formatDateLong(data.today))}` : 'Resumen del consultorio'}
         actions={
           <>
@@ -73,7 +84,7 @@ export default function DashboardPage() {
               hint="En este mes"
               icon={Pill}
               tone="pink"
-              href="/admin/recetas"
+              href={clinica ? '/admin/recetas' : undefined}
             />
           </div>
 

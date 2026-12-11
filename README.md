@@ -15,7 +15,7 @@ Next.js 14 (App Router), Tailwind, Supabase y Vercel.
 | `npm run configurar -- --sin-vercel` | Igual, pero solo Supabase y `.env.local` (para probar en tu PC con la base real con `npm run dev`) |
 | `npm run configurar -- --clave` | Cambia la contraseña del doctor |
 | `npm run configurar -- --prueba` | Muestra lo que haría, sin cambiar nada |
-| `npm run usuario -- correo@x.com "Nombre" [asistente]` | Crea otro usuario del panel o le cambia la contraseña (`--desactivar` le quita el acceso) |
+| `npm run usuario -- correo@x.com "Nombre" [admin\|doctor\|asistente]` | Plan B por terminal: crea un usuario o le cambia la contraseña (`--desactivar` le quita el acceso). Lo normal es hacerlo en el panel, en **Equipo** |
 | `npm test` | Pruebas (turnos, obstetricia, sesiones, contraseñas, base local) |
 
 `npm run configurar` lee tu `.env.local` aunque las variables tengan otros nombres (`SUPABASE`, `scretkey`,
@@ -24,6 +24,24 @@ hay `SUPABASE_ACCESS_TOKEN`; si no, copia `supabase/schema.sql` al portapapeles 
 pegarlo. El esquema se puede ejecutar las veces que haga falta: no borra datos.
 
 La contraseña del doctor nunca se guarda en el código ni en git: solo su hash (scrypt) en la tabla `staff_users`.
+
+### Equipo y roles
+
+El primer usuario (el de `npm run configurar`) es **administrador**. Desde el panel, en **Equipo → Dar acceso**, se
+crea la cuenta de cada persona con su rol; el panel muestra una **contraseña temporal** una sola vez (con un botón para
+copiar el mensaje y enviarlo) y, al entrar, le pide a esa persona crear la suya.
+
+| Rol | Puede |
+|---|---|
+| Administrador | Todo el panel y además Equipo: dar y quitar accesos, cambiar roles, generar contraseñas temporales |
+| Doctor | Todo el panel menos Equipo |
+| Asistente | Agenda, pacientes (ficha, citas y cobros), facturación y publicaciones. No ve consultas, archivos ni recetas |
+
+- Cada persona cambia su contraseña en el menú: **Cambiar contraseña** (al hacerlo se cierran sus otras sesiones).
+- Quitar el acceso o cambiar un rol se aplica en menos de 30 segundos, aunque la persona tenga el panel abierto.
+- Siempre queda al menos un administrador, y nadie puede quitarse el acceso ni cambiarse el rol a sí mismo.
+- Los permisos están en `src/lib/auth/roles.ts` (la API y el menú usan la misma lista).
+- Base creada antes del 2026-12-11: ejecuta una vez `supabase/migraciones/2026-12-11-equipo.sql` en el editor SQL.
 
 ## Rutas
 
@@ -48,6 +66,7 @@ La contraseña del doctor nunca se guarda en el código ni en git: solo su hash 
 | `/admin/recetas` | Recetas con varios medicamentos, plantillas, PDF con membrete GYNE-AC y envío por WhatsApp |
 | `/admin/facturacion` | Cobros (efectivo / transferencia / tarjeta, pagado / pendiente), caja diaria y mensual con filtro de fechas, datos de facturación, pre-factura PDF, exportar CSV |
 | `/admin/publicaciones` | Publicaciones de Instagram/Facebook que se muestran en la web |
+| `/admin/equipo` | Solo administradores: quién entra al panel, con qué rol, y dar o quitar accesos |
 
 **API**: públicas `/api/services`, `/api/availability`, `/api/reservas`, `/api/posts`; del panel `/api/admin/*`
 (requieren sesión y que la petición venga del mismo sitio).

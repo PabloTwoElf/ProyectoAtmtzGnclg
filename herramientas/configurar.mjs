@@ -157,7 +157,7 @@ function restClient(url, key) {
 async function schemaStatus(api) {
   const probes = [
     'services?select=id&limit=1',
-    'staff_users?select=id,password_hash&limit=1',
+    'staff_users?select=id,password_hash,must_change_password&limit=1',
     'patients?select=id,search_text,fpp_eco,archived_at&limit=1',
     'evolutions?select=id,vitals,diagnoses&limit=1',
     'attachments?select=id,storage_path&limit=1',
@@ -307,7 +307,15 @@ async function main() {
       const res = await api('staff_users?on_conflict=email', {
         method: 'POST',
         headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
-        body: JSON.stringify({ email, name, role: 'doctor', active: true, password_hash: await hashPassword(password) }),
+        // El primer usuario es el administrador; a uno que ya existe no se le cambia el rol
+        body: JSON.stringify({
+          email,
+          name,
+          ...(exists ? {} : { role: 'admin' }),
+          active: true,
+          must_change_password: false,
+          password_hash: await hashPassword(password),
+        }),
       });
       if (!res.ok) fail(`No se pudo guardar el usuario (${res.status}): ${res.body?.message ?? ''}`);
       done(`${exists ? 'Contraseña actualizada' : 'Usuario creado'}: ${email}`);

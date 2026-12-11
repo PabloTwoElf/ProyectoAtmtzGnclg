@@ -28,6 +28,8 @@ import type {
   PrescriptionInput,
   PrescriptionTemplate,
   Service,
+  StaffMember,
+  StaffRole,
   StaffUser,
   TemplateInput,
 } from '@/lib/medical/types';
@@ -54,11 +56,26 @@ export interface NewPost {
   network: string | null;
 }
 
+export interface NewStaff {
+  email: string;
+  name: string;
+  role: StaffRole;
+  passwordHash: string;
+  mustChangePassword: boolean;
+}
+
+export type StaffChange = Partial<Pick<StaffUser, 'name' | 'role' | 'active' | 'passwordHash' | 'mustChangePassword'>>;
+
 export interface Repository {
   readonly mode: 'supabase' | 'local';
 
   // Equipo
   findStaffByEmail(email: string): Promise<StaffUser | null>;
+  getStaff(id: string): Promise<StaffUser | null>;
+  listStaff(): Promise<StaffMember[]>;
+  /** Correo repetido → conflict (409). */
+  createStaff(input: NewStaff): Promise<StaffMember>;
+  updateStaff(id: string, change: StaffChange): Promise<StaffMember | null>;
   touchStaffLogin(id: string): Promise<void>;
 
   // Servicios

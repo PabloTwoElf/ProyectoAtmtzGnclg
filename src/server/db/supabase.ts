@@ -27,11 +27,12 @@ import type {
   PrescriptionInput,
   PrescriptionTemplate,
   Service,
+  StaffMember,
   StaffUser,
   TemplateInput,
 } from '@/lib/medical/types';
 import type { TextSamples } from '@/lib/medical/autocompletar';
-import type { InstantRange, NewPost, Repository, StoredFile } from './repository';
+import type { InstantRange, NewPost, NewStaff, Repository, StaffChange, StoredFile } from './repository';
 
 const CLINICAL_BUCKET = 'clinical-files';
 const POSTS_BUCKET = 'posts';
@@ -56,6 +57,30 @@ function dbError(error: { code?: string; message?: string }): Error {
   }
   return Object.assign(new Error(error.message || 'Error de base de datos'), { code: error.code });
 }
+
+/** El rol "admin" o la columna must_change_password no existen todavía: falta actualizar la base. */
+function staffSchemaError<E extends { code?: string; message?: string } | null>(error: E): E {
+  if (error && (error.code === '23514' || error.code === '42703' || error.code === 'PGRST204')) {
+    throw new HttpError(503, 'Falta actualizar la base para el equipo: ejecuta supabase/migraciones/2026-12-11-equipo.sql en Supabase.');
+  }
+  return error;
+}
+
+function toStaff(row: any): StaffUser {
+  return {
+    id: row.id,
+    email: row.email,
+    name: row.name,
+    role: row.role,
+    passwordHash: row.password_hash,
+    active: row.active,
+    mustChangePassword: Boolean(row.must_change_password),
+    lastLoginAt: row.last_login_at ?? null,
+    createdAt: row.created_at ?? null,
+  };
+}
+
+const withoutHash = ({ passwordHash: _hash, ...member }: StaffUser): StaffMember => member;
 
 function data<T>(result: { data: T | null; error: { code?: string; message?: string } | null }): T {
   if (result.error) throw dbError(result.error);
@@ -341,12 +366,49 @@ export class SupabaseRepository implements Repository {
   readonly mode = 'supabase' as const;
 
   // --- Equipo
+  // select('*'): el ingreso sigue funcionando aunque la base aún no tenga las columnas nuevas
   async findStaffByEmail(email: string): Promise<StaffUser | null> {
-    const row = data(
-      await sb().from('staff_users').select('id, email, name, role, password_hash, active').eq('email', email.trim().toLowerCase()).maybeSingle()
-    ) as any;
-    if (!row) return null;
-    return { id: row.id, email: row.email, name: row.name, role: row.role, passwordHash: row.password_hash, active: row.active };
+    const row = data(await sb().from('staff_users').select('*').eq('email', email.trim().toLowerCase()).maybeSingle());
+    return row ? toStaff(row) : null;
+  }
+
+  async getStaff(id: string): Promise<StaffUser | null> {
+    const row = data(await sb().from('staff_users').select('*').eq('id', id).maybeSingle());
+    return row ? toStaff(row) : null;
+  }
+
+  async listStaff(): Promise<StaffMember[]> {
+    const rows = data(await sb().from('staff_users').select('*').order('created_at')) as any[];
+    return rows.map((row) => withoutHash(toStaff(row)));
+  }
+
+  async createStaff(input: NewStaff): Promise<StaffMember> {
+    const { data: row, error } = await sb()
+      .from('staff_users')
+      .insert({
+        email: input.email.trim().toLowerCase(),
+        name: input.name,
+        role: input.role,
+        password_hash: input.passwordHash,
+        active: true,
+        must_change_password: input.mustChangePassword,
+      })
+      .select('*')
+      .single();
+    if (error?.code === '23505') throw conflict('Ya existe una cuenta con ese correo.');
+    return withoutHash(toStaff(data({ data: row, error: staffSchemaError(error) })));
+  }
+
+  async updateStaff(id: string, change: StaffChange): Promise<StaffMember | null> {
+    const row: Record<string, unknown> = { updated_at: new Date().toISOString() };
+    if (change.name !== undefined) row.name = change.name;
+    if (change.role !== undefined) row.role = change.role;
+    if (change.active !== undefined) row.active = change.active;
+    if (change.passwordHash !== undefined) row.password_hash = change.passwordHash;
+    if (change.mustChangePassword !== undefined) row.must_change_password = change.mustChangePassword;
+    const { data: updated, error } = await sb().from('staff_users').update(row).eq('id', id).select('*').maybeSingle();
+    const result = data({ data: updated, error: staffSchemaError(error) });
+    return result ? withoutHash(toStaff(result)) : null;
   }
 
   async touchStaffLogin(id: string): Promise<void> {
