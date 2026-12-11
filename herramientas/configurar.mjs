@@ -187,10 +187,26 @@ async function runSchemaWithToken(ref, token) {
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ query: readFileSync(SCHEMA, 'utf8') }),
   });
+  if (res.status === 401 || res.status === 403) {
+    throw new Error('Tu SUPABASE_ACCESS_TOKEN no sirve (caducó, se revocó o es de otra cuenta).');
+  }
   if (!res.ok) {
     const text = await res.text().catch(() => '');
     throw new Error(`Supabase no ejecutó el SQL (${res.status}): ${text.slice(0, 300)}`);
   }
+}
+
+/** Plan B sin token: copia el SQL, abre el editor de Supabase y espera a que el usuario lo ejecute. */
+async function runSchemaByHand(ref) {
+  const copied = copyToClipboard(SCHEMA);
+  console.log(`  ${copied ? c.ok('Copié supabase/schema.sql al portapapeles.') : `Copia el contenido de ${SCHEMA}`}`);
+  openUrl(`https://supabase.com/dashboard/project/${ref}/sql/new`);
+  console.log('  Se abrió el editor SQL de Supabase: pega (Ctrl+V) y pulsa Run.');
+  console.log('  Si Supabase avisa de una "destructive operation", confirma con "Run this query"');
+  console.log(c.dim('  (solo borra y vuelve a crear disparadores y permisos; no toca datos).'));
+  console.log(c.dim('  Para que la próxima vez se haga solo, crea un token en https://supabase.com/dashboard/account/tokens'));
+  console.log(c.dim('  y añádelo a .env.local como SUPABASE_ACCESS_TOKEN=…'));
+  await ask('Pulsa Enter cuando Supabase diga "Success"');
 }
 
 // ---------------------------------------------------------------------------
@@ -206,7 +222,8 @@ async function main() {
   let serviceKey = pick(entries, 'SUPABASE_SERVICE_ROLE_KEY');
   const anonKey = pick(entries, 'NEXT_PUBLIC_SUPABASE_ANON_KEY');
   let authSecret = pick(entries, 'AUTH_SECRET');
-  const accessToken = process.env.SUPABASE_ACCESS_TOKEN || pick(entries, 'SUPABASE_ACCESS_TOKEN');
+  // El de .env.local (de este proyecto) manda sobre el que haya en las variables de Windows.
+  const accessToken = pick(entries, 'SUPABASE_ACCESS_TOKEN') || process.env.SUPABASE_ACCESS_TOKEN;
 
   const URL_RE = /^https:\/\/[a-z0-9]{10,}\.supabase\.co$/;
   if (supabaseUrl && !URL_RE.test(supabaseUrl)) {
@@ -234,18 +251,19 @@ async function main() {
     console.log(`  Faltan tablas o columnas ${c.dim(`(${status.detail})`)}`);
     if (DRY) {
       console.log(c.dim(`  (prueba) se ejecutaría supabase/schema.sql ${accessToken ? 'con tu token' : 'pegándolo en el editor SQL'}`));
-    } else if (accessToken) {
-      console.log('  Ejecutando supabase/schema.sql con tu token de Supabase…');
-      await runSchemaWithToken(ref, accessToken);
-      await sleep(3000); // la API REST recarga el esquema
     } else {
-      const copied = copyToClipboard(SCHEMA);
-      console.log(`  ${copied ? c.ok('Copié supabase/schema.sql al portapapeles.') : `Copia el contenido de ${SCHEMA}`}`);
-      openUrl(`https://supabase.com/dashboard/project/${ref}/sql/new`);
-      console.log('  Se abrió el editor SQL de Supabase: pega (Ctrl+V) y pulsa Run.');
-      console.log(c.dim('  (Para que la próxima vez se haga solo, añade SUPABASE_ACCESS_TOKEN=… a .env.local;'));
-      console.log(c.dim('   el token se crea en https://supabase.com/dashboard/account/tokens)'));
-      await ask('Pulsa Enter cuando Supabase diga "Success"');
+      let ranWithToken = false;
+      if (accessToken) {
+        console.log('  Ejecutando supabase/schema.sql con tu token de Supabase…');
+        try {
+          await runSchemaWithToken(ref, accessToken);
+          ranWithToken = true;
+          await sleep(3000); // la API REST recarga el esquema
+        } catch (error) {
+          console.log(c.warn(`  ${error.message} Sigo con el editor SQL.`));
+        }
+      }
+      if (!ranWithToken) await runSchemaByHand(ref);
     }
     if (!DRY) {
       for (let i = 0; i < 5 && !(status = await schemaStatus(api)).ok; i++) await sleep(2000);

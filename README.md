@@ -77,7 +77,7 @@ Ver [.env.example](.env.example). Las imprescindibles en Vercel (las pone `npm r
 | `NEXT_PUBLIC_SITE_URL` | Dominio público (canonical, sitemap, JSON-LD) |
 
 Opcionales: `NEXT_PUBLIC_GTM_ID`, `NEXT_PUBLIC_GA_ID`, `NEXT_PUBLIC_GSC_TOKEN`, `GOOGLE_REVIEW_URL`,
-`RESERVAS_ONLINE=0`, `NEXT_PUBLIC_DOCTOR_REGISTRO` (se imprime en la receta), `SRI_RUC`, `SRI_RAZON_SOCIAL`,
+`RESERVAS_ONLINE=0`, `NEXT_PUBLIC_DOCTOR_REGISTRO` (encabezado de la pre-factura; la receta ya lo trae en el membrete), `SRI_RUC`, `SRI_RAZON_SOCIAL`,
 `SRI_ESTABLECIMIENTO`, `SRI_PUNTO_EMISION`, `SRI_AMBIENTE`, `SRI_PROVIDER`.
 
 ## Facturación electrónica (SRI)

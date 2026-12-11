@@ -4,11 +4,13 @@ import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { BookmarkPlus, CheckCircle2, Download, FilePen, FileStack, Pill, Plus, Printer, Send, Trash2, TriangleAlert, X } from 'lucide-react';
 import { api, useApi } from '@/components/admin/api';
+import { AutoTexto, olvidarAprendido, useAprendido } from '@/components/admin/AutoTexto';
 import { PatientPicker, toPicked, type PickedPatient } from '@/components/admin/PatientPicker';
 import { downloadBlob } from '@/components/admin/files';
 import { prescriptionFileName, prescriptionPdf, sharePdf } from '@/components/admin/pdf';
-import { Button, ButtonLink, Card, EmptyState, Field, Input, LoadingBlock, Notice, PageHeader, Select, Textarea, buttonClass, controlClass, useToast } from '@/components/admin/ui';
+import { Button, ButtonLink, Card, EmptyState, Field, Input, LoadingBlock, Notice, PageHeader, Select, buttonClass, useToast } from '@/components/admin/ui';
 import { CIE10_FRECUENTES, MEDICAMENTOS_SUGERIDOS } from '@/lib/medical/catalogs';
+import { dosisDe, tieneDato } from '@/lib/medical/autocompletar';
 import { prescriptionInputSchema } from '@/lib/medical/schemas';
 import { folio, formatDateShort } from '@/lib/medical/format';
 import { addDays, todayInClinic } from '@/lib/schedule';
@@ -40,8 +42,18 @@ export default function PrescriptionsPage() {
       .catch(() => undefined);
   }, []);
 
+  const aprendido = useAprendido();
   const updateItem = (index: number, patch: Partial<PrescriptionItem>) =>
-    setItems(items.map((item, i) => (i === index ? { ...item, ...patch } : item)));
+    setItems((list) =>
+      list.map((item, i) => {
+        if (i !== index) return item;
+        const next = { ...item, ...patch };
+        // Medicamento ya recetado antes: pone su cantidad, dosis, frecuencia y duración de siempre
+        const vacio = !next.quantity && !next.dose && !next.frequency && !next.duration;
+        const dosis = patch.medication !== undefined && vacio ? dosisDe(patch.medication, aprendido) : null;
+        return dosis ? { ...next, ...dosis } : next;
+      })
+    );
 
   function applyTemplate(id: string) {
     const template = templates.data?.templates.find((t) => t.id === id);
@@ -76,6 +88,7 @@ export default function PrescriptionsPage() {
     try {
       const { prescription } = await api<{ prescription: Prescription }>('/api/admin/prescriptions', { body });
       setIssued(prescription);
+      olvidarAprendido(); // medicamentos, dosis e indicaciones pasan a ser sugerencias
       toast(`Receta ${folio('R', prescription.folio)} emitida`);
       recent.reload();
     } catch (err) {
@@ -190,7 +203,7 @@ export default function PrescriptionsPage() {
                 <Field label="Paciente" required>
                   <PatientPicker value={patient} onChange={setPatient} />
                 </Field>
-                {patient?.allergies && (
+                {tieneDato(patient?.allergies) && (
                   <Notice tone="error">
                     <strong>Alergias:</strong> {patient.allergies}
                   </Notice>
@@ -224,12 +237,14 @@ export default function PrescriptionsPage() {
                           <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-100 text-xs font-bold text-brand-700 dark:bg-brand-500/20 dark:text-brand-200">
                             {i + 1}
                           </span>
-                          <input
+                          <AutoTexto
+                            campo="medication"
+                            entero
+                            extra={MEDICAMENTOS_SUGERIDOS}
                             value={item.medication}
-                            onChange={(e) => updateItem(i, { medication: e.target.value })}
-                            list="medicamentos-list"
+                            onChange={(medication) => updateItem(i, { medication })}
                             placeholder="Medicamento, concentración y forma (ej.: Ácido fólico 1 mg tabletas)"
-                            className={controlClass}
+                            className="min-w-0 flex-1"
                             aria-label={`Medicamento ${i + 1}`}
                           />
                           {items.length > 1 && (
@@ -244,10 +259,10 @@ export default function PrescriptionsPage() {
                           )}
                         </div>
                         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                          <Input value={item.quantity} onChange={(e) => updateItem(i, { quantity: e.target.value })} placeholder="Cantidad: 30 (treinta)" aria-label="Cantidad" />
-                          <Input value={item.dose} onChange={(e) => updateItem(i, { dose: e.target.value })} placeholder="Dosis: 1 tableta" aria-label="Dosis" />
-                          <Input value={item.frequency} onChange={(e) => updateItem(i, { frequency: e.target.value })} placeholder="Frecuencia: cada 24 h" aria-label="Frecuencia" />
-                          <Input value={item.duration} onChange={(e) => updateItem(i, { duration: e.target.value })} placeholder="Duración: 30 días" aria-label="Duración" />
+                          <AutoTexto campo="quantity" entero value={item.quantity} onChange={(quantity) => updateItem(i, { quantity })} placeholder="Cantidad: 30 (treinta)" aria-label="Cantidad" />
+                          <AutoTexto campo="dose" entero value={item.dose} onChange={(dose) => updateItem(i, { dose })} placeholder="Dosis: 1 tableta" aria-label="Dosis" />
+                          <AutoTexto campo="frequency" entero value={item.frequency} onChange={(frequency) => updateItem(i, { frequency })} placeholder="Frecuencia: cada 24 h" aria-label="Frecuencia" />
+                          <AutoTexto campo="duration" entero value={item.duration} onChange={(duration) => updateItem(i, { duration })} placeholder="Duración: 30 días" aria-label="Duración" />
                         </div>
                       </li>
                     ))}
@@ -260,7 +275,7 @@ export default function PrescriptionsPage() {
                 </div>
 
                 <Field label="Indicaciones generales">
-                  <Textarea value={instructions} onChange={(e) => setInstructions(e.target.value)} rows={3} placeholder="Dieta, signos de alarma, reposo, cuidados…" />
+                  <AutoTexto campo="instructions" value={instructions} onChange={setInstructions} multiline rows={3} placeholder="Dieta, signos de alarma, reposo, cuidados…" />
                 </Field>
 
                 <div className="grid gap-3 sm:grid-cols-2">
@@ -342,11 +357,6 @@ export default function PrescriptionsPage() {
         </div>
       </div>
 
-      <datalist id="medicamentos-list">
-        {MEDICAMENTOS_SUGERIDOS.map((m) => (
-          <option key={m} value={m} />
-        ))}
-      </datalist>
       <datalist id="cie10-list">
         {CIE10_FRECUENTES.map((d) => (
           <option key={d.code} value={`${d.code} ${d.description}`} />

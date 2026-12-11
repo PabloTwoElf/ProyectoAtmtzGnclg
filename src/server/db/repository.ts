@@ -31,6 +31,7 @@ import type {
   StaffUser,
   TemplateInput,
 } from '@/lib/medical/types';
+import type { TextSamples } from '@/lib/medical/autocompletar';
 
 export interface InstantRange {
   from: string;
@@ -120,6 +121,9 @@ export interface Repository {
   createCharge(input: ChargeInput): Promise<Charge>;
   updateCharge(id: string, patch: ChargePatch): Promise<Charge | null>;
   deleteCharge(id: string): Promise<boolean>;
+
+  // Autocompletado: textos ya escritos (antecedentes, consultas y recetas), los más recientes primero
+  listTextSamples(): Promise<TextSamples>;
 
   // Publicaciones de la web
   listPosts(limit: number): Promise<Post[]>;

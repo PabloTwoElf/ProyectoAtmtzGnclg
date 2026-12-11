@@ -33,6 +33,7 @@ import type {
   StaffUser,
   TemplateInput,
 } from '@/lib/medical/types';
+import type { TextSamples } from '@/lib/medical/autocompletar';
 import type { InstantRange, NewPost, Repository, StoredFile } from './repository';
 import type { AppointmentRow, ChargeRow, LocalDb, PrescriptionRow } from './local-types';
 import { buildSeed } from './seed';
@@ -666,6 +667,16 @@ export class LocalRepository implements Repository {
       db.charges = db.charges.filter((c) => c.id !== id);
       return db.charges.length < before;
     });
+  }
+
+  // --- Autocompletado
+  async listTextSamples(): Promise<TextSamples> {
+    const db = await load();
+    return {
+      patients: [...db.patients].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
+      evolutions: [...db.evolutions].sort((a, b) => b.visitAt.localeCompare(a.visitAt)),
+      prescriptions: [...db.prescriptions].sort((a, b) => b.issuedAt.localeCompare(a.issuedAt)),
+    };
   }
 
   // --- Publicaciones

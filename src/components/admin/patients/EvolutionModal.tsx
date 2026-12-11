@@ -4,9 +4,11 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Baby, FileUp, Plus, X } from 'lucide-react';
 import { api } from '../api';
+import { AutoTexto, olvidarAprendido } from '../AutoTexto';
 import { prepareUpload, uploadError } from '../files';
-import { Button, Field, Input, Modal, Notice, Select, Textarea, controlClass, cx, useToast } from '../ui';
+import { Button, Field, Input, Modal, Notice, Select, controlClass, cx, useToast } from '../ui';
 import { searchCie10 } from '@/lib/medical/catalogs';
+import { tieneDato } from '@/lib/medical/autocompletar';
 import { bmi, pregnancyStatus } from '@/lib/medical/obstetrics';
 import { evolutionInputSchema } from '@/lib/medical/schemas';
 import { formatBytes, formatDateShort } from '@/lib/medical/format';
@@ -132,6 +134,7 @@ export function EvolutionModal({
         form.append('evolutionId', saved.evolution.id);
         await api(`/api/admin/patients/${patient.id}/attachments`, { form }).catch(() => failed++);
       }
+      olvidarAprendido(); // lo escrito pasa a ser sugerencia
       toast(failed ? `Consulta guardada; ${failed} archivo(s) no se pudieron subir` : evolution ? 'Consulta actualizada' : 'Consulta registrada', failed ? 'error' : 'success');
       onSaved();
     } catch (err) {
@@ -161,7 +164,7 @@ export function EvolutionModal({
     >
       <form id="evolution-form" onSubmit={submit} className="space-y-5" noValidate>
         {error && <Notice tone="error">{error}</Notice>}
-        {patient.allergies && (
+        {tieneDato(patient.allergies) && (
           <Notice tone="error">
             <strong>Alergias:</strong> {patient.allergies}
           </Notice>
@@ -172,7 +175,7 @@ export function EvolutionModal({
             <Input type="datetime-local" value={visitAt} onChange={(e) => setVisitAt(e.target.value)} required />
           </Field>
           <Field label="Motivo de consulta" required>
-            <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Ej.: control prenatal, dolor pélvico…" required />
+            <AutoTexto campo="reason" value={reason} onChange={setReason} placeholder="Ej.: control prenatal, dolor pélvico…" />
           </Field>
         </div>
 
@@ -219,7 +222,7 @@ export function EvolutionModal({
         </fieldset>
 
         <Field label="Examen físico">
-          <Textarea value={physicalExam} onChange={(e) => setPhysicalExam(e.target.value)} rows={3} placeholder="Hallazgos del examen físico y ginecológico" />
+          <AutoTexto campo="physicalExam" value={physicalExam} onChange={setPhysicalExam} multiline rows={3} placeholder="Hallazgos del examen físico y ginecológico" />
         </Field>
 
         {/* Diagnósticos */}
@@ -286,7 +289,7 @@ export function EvolutionModal({
         </div>
 
         <Field label="Plan / indicaciones">
-          <Textarea value={plan} onChange={(e) => setPlan(e.target.value)} rows={3} placeholder="Exámenes solicitados, tratamiento, próximo control…" />
+          <AutoTexto campo="plan" value={plan} onChange={setPlan} multiline rows={3} placeholder="Exámenes solicitados, tratamiento, próximo control…" />
         </Field>
 
         {/* Adjuntos */}

@@ -177,6 +177,15 @@ export function ButtonLink({
 export const controlClass =
   'w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm transition placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-500/15 disabled:opacity-60 aria-[invalid=true]:border-red-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500 dark:[color-scheme:dark]';
 
+/**
+ * Clases del control con el ancho que pida `className`: "w-32" debe ganarle al "w-full" de base
+ * (en el CSS de Tailwind w-full va después y ganaba siempre: el selector "Cédula" tapaba la casilla del número).
+ */
+export function controlWith(className?: string, extra?: string) {
+  const ownWidth = /(^|\s)!?w-/.test(className ?? '');
+  return cx(ownWidth ? controlClass.replace(/(^|\s)w-full(?=\s|$)/, '$1') : controlClass, extra, className);
+}
+
 export function Field({
   label,
   hint,
@@ -209,7 +218,7 @@ export function Field({
 }
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function Input({ className, ...props }, ref) {
-  return <input ref={ref} className={cx(controlClass, className)} {...props} />;
+  return <input ref={ref} className={controlWith(className)} {...props} />;
 });
 
 export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement>>(function Select(
@@ -217,7 +226,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSel
   ref
 ) {
   return (
-    <select ref={ref} className={cx(controlClass, 'pr-8', className)} {...props}>
+    <select ref={ref} className={controlWith(className, 'pr-8')} {...props}>
       {children}
     </select>
   );
@@ -227,7 +236,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<H
   { className, rows = 3, ...props },
   ref
 ) {
-  return <textarea ref={ref} rows={rows} className={cx(controlClass, 'resize-y leading-relaxed', className)} {...props} />;
+  return <textarea ref={ref} rows={rows} className={controlWith(className, 'resize-y leading-relaxed')} {...props} />;
 });
 
 export function Checkbox({ label, checked, onChange, hint }: { label: ReactNode; checked: boolean; onChange: (value: boolean) => void; hint?: ReactNode }) {
@@ -410,6 +419,9 @@ export function Tabs<T extends string>({
 
 const MODAL_SIZES = { sm: 'sm:max-w-md', md: 'sm:max-w-xl', lg: 'sm:max-w-3xl', xl: 'sm:max-w-5xl' };
 
+/** Ventanas abiertas, la de arriba al final: Esc cierra solo esa (p. ej. la ficha nueva sobre un cobro). */
+const openModals: symbol[] = [];
+
 export function Modal({
   open,
   onClose,
@@ -435,7 +447,11 @@ export function Modal({
   useEffect(() => {
     if (!open) return;
     const previous = document.activeElement as HTMLElement | null;
-    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && closeRef.current();
+    const id = Symbol('modal');
+    openModals.push(id);
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && openModals[openModals.length - 1] === id) closeRef.current();
+    };
     document.addEventListener('keydown', onKey);
     const overflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -445,6 +461,7 @@ export function Modal({
       first?.focus();
     });
     return () => {
+      openModals.splice(openModals.indexOf(id), 1);
       document.removeEventListener('keydown', onKey);
       document.body.style.overflow = overflow;
       previous?.focus?.();

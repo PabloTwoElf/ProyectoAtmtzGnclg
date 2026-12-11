@@ -50,6 +50,7 @@ import {
   useToast,
 } from '@/components/admin/ui';
 import { ageFrom, bmi, obstetricFormula, pregnancyStatus } from '@/lib/medical/obstetrics';
+import { tieneDato } from '@/lib/medical/autocompletar';
 import { folio, formatBytes, formatDateShort, formatDateTime, formatUsd, initials } from '@/lib/medical/format';
 import { waLink } from '@/lib/medical/whatsapp';
 import { clinicDateOf, todayInClinic } from '@/lib/schedule';
@@ -162,7 +163,7 @@ export default function PatientPage({ params }: { params: { id: string } }) {
                     {pregnancy.weeks} sem {pregnancy.days} d · FPP {formatDateShort(pregnancy.fpp)}
                   </Badge>
                 )}
-                {patient.allergies && (
+                {tieneDato(patient.allergies) && (
                   <Badge tone="red" icon={TriangleAlert}>
                     Alergia: {patient.allergies}
                   </Badge>

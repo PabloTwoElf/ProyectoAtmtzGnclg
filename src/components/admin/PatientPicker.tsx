@@ -1,10 +1,13 @@
 'use client';
 
-/** Buscador de pacientes por nombre o cédula (agenda, recetas y cobros). */
+/** Buscador de pacientes por nombre o cédula (agenda, recetas y cobros). Si no está, se registra desde aquí. */
 import { useEffect, useRef, useState } from 'react';
-import { Loader2, Search, X } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { Loader2, Search, UserPlus, X } from 'lucide-react';
 import { api } from './api';
+import { PatientFormModal } from './patients/PatientFormModal';
 import { controlClass, cx } from './ui';
+import { draftFromQuery } from '@/lib/medical/borrador';
 import { initials } from '@/lib/medical/format';
 import type { PatientListItem } from '@/lib/medical/types';
 
@@ -25,12 +28,16 @@ export function PatientPicker({
   onChange,
   autoFocus,
   placeholder = 'Buscar por nombre o cédula…',
+  allowCreate = true,
 }: {
   value: PickedPatient | null;
   onChange: (patient: PickedPatient | null) => void;
   autoFocus?: boolean;
   placeholder?: string;
+  /** Ofrecer "Registrar paciente nueva" (la agenda ya tiene su propia pestaña) */
+  allowCreate?: boolean;
 }) {
+  const [creating, setCreating] = useState(false);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<PatientListItem[]>([]);
   const [loading, setLoading] = useState(false);
@@ -98,8 +105,27 @@ export function PatientPicker({
     setOpen(false);
   };
 
+  // La ficha nueva va en un portal: así no queda dentro del formulario de la receta o del cobro
+  const createModal =
+    allowCreate && creating
+      ? createPortal(
+          <PatientFormModal
+            open
+            draft={draftFromQuery(query)}
+            onClose={() => setCreating(false)}
+            onSaved={(patient) => {
+              setCreating(false);
+              setQuery('');
+              onChange(toPicked(patient));
+            }}
+          />,
+          document.body
+        )
+      : null;
+
   return (
     <div ref={box} className="relative">
+      {createModal}
       <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden />
       <input
         type="search"
@@ -136,8 +162,8 @@ export function PatientPicker({
           className="absolute z-30 mt-1 max-h-64 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-xl dark:border-slate-700 dark:bg-slate-900"
         >
           {results.length === 0 && !loading && (
-            <li className="px-3 py-3 text-sm text-slate-500 dark:text-slate-400">
-              {query ? 'Sin resultados. Puedes registrarla como paciente nueva.' : 'No hay pacientes registradas.'}
+            <li className="px-3 pb-1 pt-3 text-sm text-slate-500 dark:text-slate-400">
+              {query ? 'No está registrada todavía.' : 'No hay pacientes registradas.'}
             </li>
           )}
           {results.map((p, i) => (
@@ -165,6 +191,23 @@ export function PatientPicker({
               </button>
             </li>
           ))}
+          {allowCreate && !loading && (query.trim() || results.length === 0) && (
+            <li>
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  setCreating(true);
+                }}
+                className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-semibold text-brand-700 hover:bg-brand-50 dark:text-brand-200 dark:hover:bg-slate-800"
+              >
+                <UserPlus className="h-4 w-4 shrink-0" aria-hidden />
+                <span className="min-w-0 truncate">
+                  {query.trim() ? `Registrar “${query.trim()}” como paciente nueva` : 'Registrar paciente nueva'}
+                </span>
+              </button>
+            </li>
+          )}
         </ul>
       )}
     </div>

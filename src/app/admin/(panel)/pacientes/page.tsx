@@ -8,6 +8,7 @@ import { useApi } from '@/components/admin/api';
 import { PatientFormModal } from '@/components/admin/patients/PatientFormModal';
 import { Badge, Button, Card, EmptyState, LoadingBlock, Notice, PageHeader, Tabs, controlClass, cx } from '@/components/admin/ui';
 import { ageFrom, pregnancyStatus } from '@/lib/medical/obstetrics';
+import { tieneDato } from '@/lib/medical/autocompletar';
 import { formatDateShort, initials } from '@/lib/medical/format';
 import { todayInClinic } from '@/lib/schedule';
 import type { PatientListItem } from '@/lib/medical/types';
@@ -127,7 +128,7 @@ export default function PatientsPage() {
                               <span className="block truncate font-semibold text-slate-800 dark:text-slate-100">
                                 {p.firstName} {p.lastName}
                               </span>
-                              {p.allergies && (
+                              {tieneDato(p.allergies) && (
                                 <span className="flex items-center gap-1 text-xs font-medium text-red-600 dark:text-red-400">
                                   <TriangleAlert className="h-3 w-3" aria-hidden /> Alergia: {p.allergies}
                                 </span>

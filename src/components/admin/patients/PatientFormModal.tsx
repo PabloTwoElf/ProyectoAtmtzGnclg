@@ -4,10 +4,12 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { Baby } from 'lucide-react';
 import { api, fieldErrors } from '../api';
+import { AutoTexto, olvidarAprendido } from '../AutoTexto';
 import { Button, Checkbox, Field, Input, Modal, Notice, Select, Textarea, useToast } from '../ui';
 import { BLOOD_TYPES } from '@/lib/medical/catalogs';
 import { ageFrom, obstetricFormula, obstetricWarnings, pregnancyStatus } from '@/lib/medical/obstetrics';
-import { patientInputSchema } from '@/lib/medical/schemas';
+import { cedulaDudosa, patientInputSchema } from '@/lib/medical/schemas';
+import type { PatientDraft } from '@/lib/medical/borrador';
 import { formatDateShort } from '@/lib/medical/format';
 import { todayInClinic } from '@/lib/schedule';
 import type { Patient, PatientInput } from '@/lib/medical/types';
@@ -19,7 +21,7 @@ const TEXT_FIELDS: Array<keyof PatientInput> = [
   'personalHistory', 'surgicalHistory', 'familyHistory', 'cycles', 'contraception', 'fum', 'fppUltrasound', 'lastPap', 'notes',
 ];
 
-function toForm(p?: Patient | null): FormState {
+function toForm(p?: Patient | null, draft?: PatientDraft): FormState {
   const base = {
     idType: p?.idType ?? 'CEDULA',
     menarche: p?.menarche != null ? String(p.menarche) : '',
@@ -30,6 +32,7 @@ function toForm(p?: Patient | null): FormState {
     pregnant: p?.pregnant ?? false,
   } as FormState;
   for (const key of TEXT_FIELDS) base[key] = (p?.[key] as string | null) ?? '';
+  if (!p && draft) Object.assign(base, Object.fromEntries(Object.entries(draft).filter(([, v]) => v)));
   return base;
 }
 
@@ -46,31 +49,40 @@ function Section({ title, children, aside }: { title: string; children: ReactNod
 export function PatientFormModal({
   open,
   patient,
+  draft,
   onClose,
   onSaved,
 }: {
   open: boolean;
   patient?: Patient | null;
+  draft?: PatientDraft;
   onClose: () => void;
   onSaved: (patient: Patient) => void;
 }) {
   const toast = useToast();
-  const [form, setForm] = useState<FormState>(() => toForm(patient));
+  const [form, setForm] = useState<FormState>(() => toForm(patient, draft));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (!open) return;
-    setForm(toForm(patient));
+    setForm(toForm(patient, draft));
     setErrors({});
     setError('');
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- el borrador solo cuenta al abrir
   }, [open, patient]);
 
   const set = (key: keyof PatientInput) => (value: string | boolean) => setForm((f) => ({ ...f, [key]: value }));
   const text = (key: keyof PatientInput) => ({
     value: form[key] as string,
     onChange: (e: { target: { value: string } }) => set(key)(e.target.value),
+    'aria-invalid': errors[key] ? true : undefined,
+  });
+
+  const auto = (key: keyof PatientInput) => ({
+    value: form[key] as string,
+    onChange: (value: string) => set(key)(value),
     'aria-invalid': errors[key] ? true : undefined,
   });
 
@@ -94,6 +106,8 @@ export function PatientFormModal({
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    // Abierta desde el buscador de una receta o un cobro: que no envíe también ese formulario
+    event.stopPropagation();
     setError('');
     setErrors({});
     // Misma validación que el servidor, para marcar cada campo antes de enviar
@@ -111,6 +125,7 @@ export function PatientFormModal({
         ? await api<{ patient: Patient }>(`/api/admin/patients/${patient.id}`, { method: 'PATCH', body: { data: body } })
         : await api<{ patient: Patient }>('/api/admin/patients', { body });
       toast(patient ? 'Ficha actualizada' : 'Paciente registrada');
+      olvidarAprendido(); // lo escrito pasa a ser sugerencia
       onSaved(result.patient);
     } catch (err) {
       setErrors(fieldErrors(err));
@@ -142,7 +157,18 @@ export function PatientFormModal({
         {error && <Notice tone="error">{error}</Notice>}
 
         <Section title="Datos personales">
-          <Field label="Documento" required error={errors.cedula}>
+          <Field
+            label="Documento"
+            required
+            error={errors.cedula}
+            hint={
+              cedulaDudosa(form.idType as string, form.cedula as string) ? (
+                <span className="text-amber-700 dark:text-amber-300">
+                  ⚠ El último dígito no cuadra con una cédula ecuatoriana. Revísala; si está bien escrita, guarda igual.
+                </span>
+              ) : undefined
+            }
+          >
             <div className="flex gap-2">
               <Select value={form.idType as string} onChange={(e) => set('idType')(e.target.value)} className="w-32 shrink-0" aria-label="Tipo de documento">
                 <option value="CEDULA">Cédula</option>
@@ -182,17 +208,17 @@ export function PatientFormModal({
               ))}
             </Select>
           </Field>
-          <Field label="Alergias" error={errors.allergies} hint="Se muestran en rojo en la ficha y en las recetas.">
-            <Input {...text('allergies')} placeholder="Ej.: penicilina" />
+          <Field label="Alergias" error={errors.allergies} hint="Si tiene alguna, sale en rojo en la ficha y en las recetas.">
+            <AutoTexto campo="allergies" {...auto('allergies')} placeholder="Ej.: penicilina" />
           </Field>
           <Field label="Antecedentes personales" error={errors.personalHistory}>
-            <Textarea {...text('personalHistory')} rows={2} placeholder="Enfermedades, medicación habitual…" />
+            <AutoTexto campo="personalHistory" {...auto('personalHistory')} multiline placeholder="Enfermedades, medicación habitual…" />
           </Field>
           <Field label="Antecedentes quirúrgicos" error={errors.surgicalHistory}>
-            <Textarea {...text('surgicalHistory')} rows={2} />
+            <AutoTexto campo="surgicalHistory" {...auto('surgicalHistory')} multiline placeholder="Cirugías y año" />
           </Field>
           <Field label="Antecedentes familiares" error={errors.familyHistory} className="sm:col-span-2">
-            <Textarea {...text('familyHistory')} rows={2} placeholder="Ej.: madre con cáncer de mama" />
+            <AutoTexto campo="familyHistory" {...auto('familyHistory')} multiline placeholder="Ej.: madre con cáncer de mama" />
           </Field>
         </Section>
 
@@ -230,10 +256,10 @@ export function PatientFormModal({
             <Input type="number" min={6} max={25} inputMode="numeric" {...text('menarche')} />
           </Field>
           <Field label="Ciclos menstruales" error={errors.cycles}>
-            <Input {...text('cycles')} placeholder="Ej.: 28/5 regulares" />
+            <AutoTexto campo="cycles" {...auto('cycles')} entero placeholder="Ej.: 28/5 regulares" maxLength={100} />
           </Field>
           <Field label="Método anticonceptivo" error={errors.contraception}>
-            <Input {...text('contraception')} placeholder="Ej.: DIU de cobre" />
+            <AutoTexto campo="contraception" {...auto('contraception')} placeholder="Ej.: DIU de cobre" maxLength={200} />
           </Field>
           <Field label="Último Papanicolaou" error={errors.lastPap}>
             <Input type="date" max={today} {...text('lastPap')} />

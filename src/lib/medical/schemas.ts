@@ -18,6 +18,25 @@ const optText = (max: number) =>
 
 const reqText = (max: number, message: string) => z.string().trim().min(1, message).max(max, `Máximo ${max} caracteres`);
 
+/**
+ * Documento de la paciente. La cédula solo exige 10 dígitos: si el dígito verificador no cuadra, el panel
+ * avisa (cedulaDudosa) pero deja guardar, porque hay cédulas reales que el algoritmo no reconoce y el doctor
+ * no puede quedarse sin registrar a una paciente por eso.
+ */
+export function documentProblem(idType: 'CEDULA' | 'PASAPORTE', value: string): string | null {
+  if (idType === 'CEDULA') {
+    if (!value) return 'Escribe la cédula';
+    return /^\d{10}$/.test(value) ? null : `La cédula debe tener 10 dígitos (tiene ${value.replace(/\D/g, '').length})`;
+  }
+  return /^[A-Z0-9]{5,20}$/.test(value) ? null : 'Pasaporte inválido (5 a 20 letras o números)';
+}
+
+/** Cédula de 10 dígitos cuyo dígito verificador no cuadra: probablemente mal escrita. */
+export function cedulaDudosa(idType: string, value: string): boolean {
+  const clean = value.replace(/[\s-]/g, '');
+  return idType === 'CEDULA' && /^\d{10}$/.test(clean) && !validateEcuadorianId(clean);
+}
+
 const dateString = z.string().refine(isIsoDate, 'Fecha inválida');
 /** Fecha opcional YYYY-MM-DD: "" → null */
 const optDate = z.preprocess(emptyToNull, dateString.nullable()).default(null);
@@ -77,12 +96,8 @@ export const patientInputSchema = z
     notes: optText(4000),
   })
   .superRefine((value, ctx) => {
-    if (value.idType === 'CEDULA' && !validateEcuadorianId(value.cedula)) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['cedula'], message: 'La cédula no es válida' });
-    }
-    if (value.idType === 'PASAPORTE' && !/^[A-Z0-9]{5,20}$/.test(value.cedula)) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['cedula'], message: 'Pasaporte inválido (5 a 20 letras o números)' });
-    }
+    const problem = documentProblem(value.idType, value.cedula);
+    if (problem) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['cedula'], message: problem });
     if (value.pregnant && !value.fum && !value.fppUltrasound) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
@@ -108,12 +123,8 @@ export const quickPatientSchema = z
     phone: phoneSchema,
   })
   .superRefine((value, ctx) => {
-    if (value.idType === 'CEDULA' && !validateEcuadorianId(value.cedula)) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['cedula'], message: 'La cédula no es válida' });
-    }
-    if (value.idType === 'PASAPORTE' && !/^[A-Z0-9]{5,20}$/.test(value.cedula)) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['cedula'], message: 'Pasaporte inválido' });
-    }
+    const problem = documentProblem(value.idType, value.cedula);
+    if (problem) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['cedula'], message: problem });
   });
 
 // ---------------------------------------------------------------------------

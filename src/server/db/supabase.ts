@@ -30,6 +30,7 @@ import type {
   StaffUser,
   TemplateInput,
 } from '@/lib/medical/types';
+import type { TextSamples } from '@/lib/medical/autocompletar';
 import type { InstantRange, NewPost, Repository, StoredFile } from './repository';
 
 const CLINICAL_BUCKET = 'clinical-files';
@@ -758,6 +759,34 @@ export class SupabaseRepository implements Repository {
   async deleteCharge(id: string): Promise<boolean> {
     const rows = data(await sb().from('charges').delete().eq('id', id).select('id')) as any[];
     return rows.length > 0;
+  }
+
+  // --- Autocompletado: solo las columnas de texto libre, de lo más reciente
+  async listTextSamples(): Promise<TextSamples> {
+    const [patients, evolutions, prescriptions] = await Promise.all([
+      sb()
+        .from('patients')
+        .select('allergies, personal_history, surgical_history, family_history, cycles, contraception')
+        .order('updated_at', { ascending: false })
+        .limit(1000),
+      sb().from('evolutions').select('reason, physical_exam, plan').order('visit_at', { ascending: false }).limit(1500),
+      sb().from('prescriptions').select('items, instructions').order('issued_at', { ascending: false }).limit(1000),
+    ]);
+    return {
+      patients: (data(patients) as any[]).map((r) => ({
+        allergies: r.allergies,
+        personalHistory: r.personal_history,
+        surgicalHistory: r.surgical_history,
+        familyHistory: r.family_history,
+        cycles: r.cycles,
+        contraception: r.contraception,
+      })),
+      evolutions: (data(evolutions) as any[]).map((r) => ({ reason: r.reason, physicalExam: r.physical_exam, plan: r.plan })),
+      prescriptions: (data(prescriptions) as any[]).map((r) => ({
+        items: Array.isArray(r.items) ? r.items : [],
+        instructions: r.instructions,
+      })),
+    };
   }
 
   // --- Publicaciones (bucket público "posts")
