@@ -405,6 +405,26 @@ CREATE TABLE IF NOT EXISTS daily_metrics (
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+-- Ajustes del consultorio (clave → JSON): conexión con Google Calendar (permiso cifrado),
+-- claves de los avisos, etc. Solo los usa el servidor.
+CREATE TABLE IF NOT EXISTS clinic_settings (
+  key VARCHAR(60) PRIMARY KEY,
+  value JSONB NOT NULL DEFAULT '{}'::jsonb,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Dispositivos del equipo que reciben avisos al instante (Web Push)
+CREATE TABLE IF NOT EXISTS push_subscriptions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  staff_id UUID NOT NULL REFERENCES staff_users(id) ON DELETE CASCADE,
+  endpoint TEXT NOT NULL UNIQUE,
+  p256dh TEXT NOT NULL,
+  auth TEXT NOT NULL,
+  device VARCHAR(120),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_push_subscriptions_staff ON push_subscriptions (staff_id);
+
 -- ---------------------------------------------------------------------
 -- 9. Almacenamiento de archivos
 --    clinical-files: PRIVADO (ecografías y exámenes; se ven con enlaces firmados de 2 minutos)
@@ -440,9 +460,11 @@ ALTER TABLE prescription_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE charges ENABLE ROW LEVEL SECURITY;
 ALTER TABLE posts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE daily_metrics ENABLE ROW LEVEL SECURITY;
+ALTER TABLE clinic_settings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE push_subscriptions ENABLE ROW LEVEL SECURITY;
 
 REVOKE ALL ON staff_users, patients, appointments, blocked_slots, evolutions, attachments,
-  prescriptions, prescription_templates, charges, daily_metrics FROM anon, authenticated;
+  prescriptions, prescription_templates, charges, daily_metrics, clinic_settings, push_subscriptions FROM anon, authenticated;
 REVOKE ALL ON patient_last_visits FROM anon, authenticated;
 REVOKE ALL ON services, posts FROM anon, authenticated;
 GRANT SELECT ON services, posts TO anon, authenticated;
@@ -464,11 +486,11 @@ CREATE POLICY "Publicaciones activas visibles" ON posts
 INSERT INTO services (name, description, duration_minutes, price_usd)
 SELECT v.name, v.description, v.duration_minutes, v.price_usd
 FROM (VALUES
+  ('Control prenatal de embarazo normal y alto riesgo', 'Seguimiento del embarazo normal y del embarazo de alto riesgo', 30, 75.00),
   ('Consulta ginecológica', 'Valoración ginecológica completa', 30, 50.00),
-  ('Control prenatal', 'Seguimiento del embarazo', 30, 75.00),
-  ('Ecografía obstétrica o ginecológica', 'Ecografía del embarazo o ginecológica', 30, 60.00),
   ('Papanicolaou y colposcopía', 'Prevención del cáncer de cuello uterino', 30, 40.00),
-  ('Valoración para parto o cesárea', 'Planificación del parto normal o de la cesárea humanizada', 30, 50.00)
+  ('Cirugía ginecológica', 'Valoración y planificación de la cirugía ginecológica', 30, 50.00),
+  ('Valoración para parto y cesárea', 'Planificación del parto normal o de la cesárea humanizada', 30, 50.00)
 ) AS v(name, description, duration_minutes, price_usd)
 WHERE NOT EXISTS (SELECT 1 FROM services);
 

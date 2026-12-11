@@ -10,6 +10,9 @@ describe('roles y permisos', () => {
     expect(puede('asistente', 'equipo')).toBe(false);
     expect(puede('asistente', 'clinica')).toBe(false);
     expect(puede(undefined, 'clinica')).toBe(false);
+    expect(puede('admin', 'google')).toBe(true);
+    expect(puede('doctor', 'google')).toBe(true);
+    expect(puede('asistente', 'google')).toBe(false);
   });
 
   it('protege las rutas de equipo y de historia clínica, y deja libres las demás', () => {
@@ -27,6 +30,13 @@ describe('roles y permisos', () => {
       ['/api/admin/membrete', 'clinica'],
       ['/api/admin/patients/abc/evolutions', 'clinica'],
       ['/api/admin/patients/abc/attachments', 'clinica'],
+      ['/api/admin/google', 'google'],
+      ['/api/admin/google/conectar', 'google'],
+      ['/api/admin/google/callback', 'google'],
+      ['/api/admin/google/sincronizar', 'google'],
+      ['/api/admin/avisos', null],
+      ['/api/admin/avisos/prueba', null],
+      ['/admin/ajustes', null],
       ['/api/admin/patients', null],
       ['/api/admin/patients/abc', null],
       ['/api/admin/charges', null],

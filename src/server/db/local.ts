@@ -35,6 +35,7 @@ import type {
   TemplateInput,
 } from '@/lib/medical/types';
 import type { TextSamples } from '@/lib/medical/autocompletar';
+import type { PushSubscriptionRecord } from '@/lib/integraciones';
 import type { InstantRange, NewPost, NewStaff, Repository, StaffChange, StoredFile } from './repository';
 import type { AppointmentRow, ChargeRow, LocalDb, PrescriptionRow } from './local-types';
 import { buildSeed } from './seed';
@@ -113,13 +114,15 @@ async function load(): Promise<LocalDb> {
   const key = fileKey();
   if (state.cache?.key === key) return state.cache.db;
   const db = JSON.parse(readFileSync(DB_FILE, 'utf8')) as LocalDb;
-  upgradeStaff(db);
+  upgradeDb(db);
   state.cache = { key, db };
   return db;
 }
 
-/** Datos guardados con una versión anterior: campos nuevos del equipo y, si no hay administrador, lo es el primero. */
-function upgradeStaff(db: LocalDb) {
+/** Datos guardados con una versión anterior: campos nuevos y, si no hay administrador, lo es el primero. */
+function upgradeDb(db: LocalDb) {
+  db.settings ??= {};
+  db.pushSubscriptions ??= [];
   db.staff = (db.staff ?? []).map((s) => ({
     ...s,
     mustChangePassword: Boolean(s.mustChangePassword),
@@ -322,6 +325,58 @@ export class LocalRepository implements Repository {
     await mutate((db) => {
       const user = db.staff.find((s) => s.id === id);
       if (user) user.lastLoginAt = now();
+    });
+  }
+
+  // --- Ajustes
+  async getSetting<T = unknown>(key: string): Promise<T | null> {
+    const db = await load();
+    return (db.settings[key] as T | undefined) ?? null;
+  }
+
+  async saveSetting(key: string, value: unknown): Promise<void> {
+    await mutate((db) => {
+      db.settings[key] = value;
+    });
+  }
+
+  async deleteSetting(key: string): Promise<void> {
+    await mutate((db) => {
+      delete db.settings[key];
+    });
+  }
+
+  async initSetting<T>(key: string, value: T): Promise<T> {
+    return mutate((db) => {
+      if (!(key in db.settings)) db.settings[key] = value;
+      return db.settings[key] as T;
+    });
+  }
+
+  // --- Avisos (Web Push)
+  async listPushSubscriptions(staffId?: string): Promise<PushSubscriptionRecord[]> {
+    const db = await load();
+    return db.pushSubscriptions.filter((s) => !staffId || s.staffId === staffId);
+  }
+
+  async savePushSubscription(input: Omit<PushSubscriptionRecord, 'id' | 'createdAt'>): Promise<PushSubscriptionRecord> {
+    return mutate((db) => {
+      const existing = db.pushSubscriptions.find((s) => s.endpoint === input.endpoint);
+      if (existing) {
+        Object.assign(existing, input);
+        return { ...existing };
+      }
+      const record: PushSubscriptionRecord = { id: randomUUID(), createdAt: now(), ...input };
+      db.pushSubscriptions.push(record);
+      return { ...record };
+    });
+  }
+
+  async deletePushSubscription(endpoint: string, staffId?: string): Promise<boolean> {
+    return mutate((db) => {
+      const before = db.pushSubscriptions.length;
+      db.pushSubscriptions = db.pushSubscriptions.filter((s) => !(s.endpoint === endpoint && (!staffId || s.staffId === staffId)));
+      return db.pushSubscriptions.length < before;
     });
   }
 

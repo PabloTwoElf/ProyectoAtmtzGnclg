@@ -1,0 +1,12 @@
+{
+  "name": "Panel GYNE-AC",
+  "short_name": "GYNE-AC",
+  "description": "Agenda y pacientes del consultorio",
+  "start_url": "/admin/agenda",
+  "scope": "/admin/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#7c3aed",
+  "lang": "es-EC",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

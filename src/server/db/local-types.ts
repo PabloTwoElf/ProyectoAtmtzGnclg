@@ -1,3 +1,4 @@
+import type { PushSubscriptionRecord } from '@/lib/integraciones';
 import type {
   AppointmentStatus,
   Attachment,
@@ -64,4 +65,7 @@ export interface LocalDb {
   charges: ChargeRow[];
   posts: Post[];
   counters: { prescription: number; charge: number };
+  /** Ajustes del consultorio (Google Calendar…) */
+  settings: Record<string, unknown>;
+  pushSubscriptions: PushSubscriptionRecord[];
 }

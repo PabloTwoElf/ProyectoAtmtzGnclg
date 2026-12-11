@@ -1,6 +1,7 @@
 import { evolutionInputSchema } from '@/lib/medical/schemas';
 import { notFound } from '@/server/errors';
 import { json, parseJson, staffRoute } from '@/server/http';
+import { alCambiarCita } from '@/server/integraciones';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -13,7 +14,8 @@ export const POST = staffRoute<{ id: string }>(async ({ request, params, repo, s
   if (input.appointmentId) {
     const appointment = await repo.getAppointment(input.appointmentId);
     if (appointment?.patientId === params.id && appointment.status !== 'CANCELLED') {
-      await repo.updateAppointment(appointment.id, { status: 'COMPLETED' });
+      const updated = await repo.updateAppointment(appointment.id, { status: 'COMPLETED' });
+      if (updated) await alCambiarCita(repo, updated);
     }
   }
   return json({ evolution }, 201);

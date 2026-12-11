@@ -43,6 +43,32 @@ copiar el mensaje y enviarlo) y, al entrar, le pide a esa persona crear la suya.
 - Los permisos están en `src/lib/auth/roles.ts` (la API y el menú usan la misma lista).
 - Base creada antes del 2026-12-11: ejecuta una vez `supabase/migraciones/2026-12-11-equipo.sql` en el editor SQL.
 
+### Google Calendar y avisos
+
+En **Ajustes** del panel:
+
+- **Google Calendar** (doctor y administrador): cada cita del panel y de la web se crea sola en el calendario conectado,
+  se actualiza al confirmarla o atenderla y se borra si se cancela. Lleva un recordatorio antes de la cita (se elige
+  cuánto antes, o se apaga). Las horas que el doctor tenga **ocupadas** en su Google Calendar no se ofrecen en la reserva
+  web (también se puede apagar). En el evento van el nombre de la paciente, el servicio y su WhatsApp; nada clínico.
+- **Avisos de citas nuevas** (todos): un aviso al instante en el celular o la computadora cuando alguien reserva desde la
+  web. Cada persona lo enciende o apaga en cada dispositivo y puede mandarse un aviso de prueba. En iPhone primero hay que
+  añadir el panel a la pantalla de inicio.
+
+Puesta en marcha (una vez):
+
+1. Google Cloud → **APIs y servicios**: activa la *Google Calendar API* y crea un **ID de cliente de OAuth** de tipo
+   *Aplicación web* con la URI de redireccionamiento `https://ginecac.vercel.app/api/admin/google/callback`
+   (y `http://localhost:3000/api/admin/google/callback` para probar en la PC). En la pantalla de consentimiento añade el
+   permiso `.../auth/calendar.events` y publícala **En producción** (si queda en *Prueba*, Google corta la conexión a los 7 días).
+2. `npm run google`: pide el Client ID y el Client Secret (oculto), los comprueba con Google, los guarda en `.env.local`
+   y en Vercel y vuelve a desplegar.
+3. El doctor entra a **Ajustes → Conectar con Google**. Las citas ya agendadas se envían en ese momento.
+
+Base creada antes del 2026-12-11: ejecuta una vez `supabase/migraciones/2026-12-11-google-y-avisos.sql`. Los avisos no
+necesitan configuración: sus claves se generan solas y se guardan cifradas en la base. Si Google falla, la cita se guarda
+igual y el error se ve en Ajustes.
+
 ## Rutas
 
 **Públicas**
@@ -67,6 +93,7 @@ copiar el mensaje y enviarlo) y, al entrar, le pide a esa persona crear la suya.
 | `/admin/facturacion` | Cobros (efectivo / transferencia / tarjeta, pagado / pendiente), caja diaria y mensual con filtro de fechas, datos de facturación, pre-factura PDF, exportar CSV |
 | `/admin/publicaciones` | Publicaciones de Instagram/Facebook que se muestran en la web |
 | `/admin/equipo` | Solo administradores: quién entra al panel, con qué rol, y dar o quitar accesos |
+| `/admin/ajustes` | Google Calendar (doctor y administrador) y avisos de citas nuevas en cada dispositivo |
 
 **API**: públicas `/api/services`, `/api/availability`, `/api/reservas`, `/api/posts`; del panel `/api/admin/*`
 (requieren sesión y que la petición venga del mismo sitio).

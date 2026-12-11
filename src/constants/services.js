@@ -1,67 +1,58 @@
 import {
     Stethoscope,
-    Activity,
     Baby,
     HeartPulse,
-    UserCheck,
+    Hospital,
     Microscope
 } from 'lucide-react';
 
+// Los mismos cinco servicios que se reservan en línea (tabla services de Supabase)
 export const SERVICES = [
     {
-        title: "Embarazo, Parto y Cesárea",
-        description: "Control prenatal completo y parto o cesárea humanizada: tu pareja o un familiar puede acompañarte. Convenios con hospitales privados en Ambato.",
-        icon: Baby,
+        title: "Control Prenatal: Embarazo Normal y de Alto Riesgo",
+        description: "Seguimiento completo del embarazo, también cuando es de alto riesgo, para cuidar tu salud y la de tu bebé hasta el parto.",
+        icon: HeartPulse,
         colorAccent: "text-teal-600",
         bgAccent: "bg-teal-50",
-        bullets: ["Control prenatal y ecografías", "Parto normal", "Cesárea humanizada"],
+        bullets: ["Embarazo normal", "Embarazo de alto riesgo", "Seguimiento hasta el parto"],
         category: "Obstetricia"
     },
     {
-        title: "Cáncer de Cuello Uterino",
-        description: "Detección temprana y tratamiento especializado para prevenir y combatir el cáncer.",
+        title: "Consulta Ginecológica",
+        description: "Valoración ginecológica completa y acompañamiento en cada etapa de tu vida.",
         icon: Stethoscope,
+        colorAccent: "text-purple-500",
+        bgAccent: "bg-purple-50",
+        bullets: ["Control preventivo de mama", "Menopausia", "Planificación familiar"],
+        category: "Ginecología"
+    },
+    {
+        title: "Papanicolaou y Colposcopía",
+        description: "Detección temprana y tratamiento especializado para prevenir el cáncer de cuello uterino.",
+        icon: Microscope,
         colorAccent: "text-pink-500",
         bgAccent: "bg-pink-50",
         bullets: ["Papanicolaou", "Colposcopía", "Biopsia"],
         category: "Prevención"
     },
     {
-        title: "Control Preventivo de Mama",
-        description: "Evaluación integral para el cuidado de la salud mamaria y detección precoz.",
-        icon: Activity, // Use a relevant icon
-        colorAccent: "text-purple-500",
-        bgAccent: "bg-purple-50",
-        bullets: ["Examen físico", "Ecografía", "Mamografía"],
-        category: "Prevención"
-    },
-    {
-        title: "Menopausia",
-        description: "Acompañamiento en esta etapa con tratamientos para mejorar tu calidad de vida.",
-        icon: HeartPulse,
-        colorAccent: "text-teal-500",
-        bgAccent: "bg-teal-50",
-        bullets: ["Terapia hormonal", "Nutrición", "Control óseo"],
-        category: "Hormonal"
-    },
-    {
-        title: "Planificación Familiar",
-        description: "Asesoramiento y métodos anticonceptivos adaptados a tus necesidades.",
-        icon: UserCheck,
-        colorAccent: "text-blue-500",
-        bgAccent: "bg-blue-50",
-        bullets: ["DIU / SIU", "Implantes", "Pastillas"],
-        category: "Procedimientos"
-    },
-    {
-        title: "Miomatosis Uterina",
-        description: "Diagnóstico y opciones de tratamiento para miomas uterinos.",
-        icon: Microscope,
+        title: "Cirugía Ginecológica",
+        description: "Valoración y planificación de tu cirugía ginecológica, con convenios con hospitales privados en Ambato.",
+        icon: Hospital,
         colorAccent: "text-rose-500",
         bgAccent: "bg-rose-50",
-        bullets: ["Ecografía 3D", "Tratamiento médico", "Cirugía"],
-        category: "Procedimientos"
+        bullets: ["Miomatosis uterina", "Valoración prequirúrgica", "Convenios con hospitales privados"],
+        category: "Cirugía"
+    },
+    {
+        title: "Valoración para Parto y Cesárea",
+        description: "Planificamos juntos un parto normal o una cesárea humanizada: tu pareja o un familiar puede acompañarte.",
+        icon: Baby,
+        colorAccent: "text-blue-500",
+        bgAccent: "bg-blue-50",
+        bullets: ["Parto normal", "Cesárea humanizada", "Acompañamiento de tu pareja o un familiar"],
+        category: "Obstetricia"
     },
 ];
 
-export const SERVICE_FILTERS = ["Todos", "Obstetricia", "Prevención", "Hormonal", "Procedimientos"];
+export const SERVICE_FILTERS = ["Todos", "Obstetricia", "Ginecología", "Prevención", "Cirugía"];

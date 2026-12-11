@@ -24,10 +24,12 @@ export const DEMO_PASSWORD = 'Demo2026!';
 
 const SERVICES: Service[] = [
   { id: '5e0e0000-0000-4000-8000-000000000001', name: 'Consulta ginecológica', description: 'Valoración ginecológica completa', durationMinutes: 30, priceUsd: 50, isActive: true },
-  { id: '5e0e0000-0000-4000-8000-000000000002', name: 'Control prenatal', description: 'Seguimiento del embarazo', durationMinutes: 30, priceUsd: 75, isActive: true },
-  { id: '5e0e0000-0000-4000-8000-000000000003', name: 'Ecografía obstétrica o ginecológica', description: 'Ecografía del embarazo o ginecológica', durationMinutes: 30, priceUsd: 60, isActive: true },
+  { id: '5e0e0000-0000-4000-8000-000000000002', name: 'Control prenatal de embarazo normal y alto riesgo', description: 'Seguimiento del embarazo normal y del embarazo de alto riesgo', durationMinutes: 30, priceUsd: 75, isActive: true },
+  // Ya no se ofrece: queda inactivo para las citas antiguas
+  { id: '5e0e0000-0000-4000-8000-000000000003', name: 'Ecografía obstétrica o ginecológica', description: 'Ecografía del embarazo o ginecológica', durationMinutes: 30, priceUsd: 60, isActive: false },
   { id: '5e0e0000-0000-4000-8000-000000000004', name: 'Papanicolaou y colposcopía', description: 'Prevención del cáncer de cuello uterino', durationMinutes: 30, priceUsd: 40, isActive: true },
-  { id: '5e0e0000-0000-4000-8000-000000000005', name: 'Valoración para parto o cesárea', description: 'Planificación del parto normal o de la cesárea humanizada', durationMinutes: 30, priceUsd: 50, isActive: true },
+  { id: '5e0e0000-0000-4000-8000-000000000005', name: 'Valoración para parto y cesárea', description: 'Planificación del parto normal o de la cesárea humanizada', durationMinutes: 30, priceUsd: 50, isActive: true },
+  { id: '5e0e0000-0000-4000-8000-000000000006', name: 'Cirugía ginecológica', description: 'Valoración y planificación de la cirugía ginecológica', durationMinutes: 30, priceUsd: 50, isActive: true },
 ];
 const [CONSULTA, PRENATAL, ECO, PAP, PARTO] = SERVICES;
 
@@ -420,5 +422,7 @@ export async function buildSeed({ today, nowMs, storePostImage }: SeedOptions): 
     charges,
     posts,
     counters: { prescription: prescriptionFolio, charge: chargeFolio },
+    settings: {},
+    pushSubscriptions: [],
   };
 }

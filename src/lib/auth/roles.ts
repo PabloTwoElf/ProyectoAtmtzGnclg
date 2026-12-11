@@ -20,8 +20,11 @@ export const ROLE_DESCRIPTION: Record<StaffRole, string> = {
   asistente: 'Agenda, pacientes, cobros y publicaciones. No ve las consultas, los archivos ni las recetas.',
 };
 
-/** equipo: dar y quitar accesos · clinica: consultas, archivos, recetas y plantillas */
-export type Permiso = 'equipo' | 'clinica';
+/**
+ * equipo: dar y quitar accesos · clinica: consultas, archivos, recetas y plantillas ·
+ * google: conectar y configurar Google Calendar del consultorio
+ */
+export type Permiso = 'equipo' | 'clinica' | 'google';
 
 export function puede(role: StaffRole | null | undefined, permiso: Permiso): boolean {
   if (permiso === 'equipo') return role === 'admin';
@@ -31,6 +34,7 @@ export function puede(role: StaffRole | null | undefined, permiso: Permiso): boo
 export const SIN_PERMISO: Record<Permiso, string> = {
   equipo: 'Solo un administrador puede gestionar el equipo.',
   clinica: 'Tu cuenta de asistente no tiene acceso a la historia clínica ni a las recetas.',
+  google: 'Solo el doctor o un administrador pueden conectar Google Calendar.',
 };
 
 /** Rutas protegidas por permiso: un solo sitio para la API y las páginas, para que ninguna quede abierta por olvido. */
@@ -39,6 +43,7 @@ const RUTAS: Array<[RegExp, Permiso]> = [
   [/^\/admin\/recetas(\/|$)/, 'clinica'],
   [/^\/api\/admin\/(evolutions|attachments|prescriptions|templates|membrete)(\/|$)/, 'clinica'],
   [/^\/api\/admin\/patients\/[^/]+\/(evolutions|attachments)(\/|$)/, 'clinica'],
+  [/^\/api\/admin\/google(\/|$)/, 'google'],
 ];
 
 export function permisoDeRuta(pathname: string): Permiso | null {

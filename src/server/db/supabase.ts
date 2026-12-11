@@ -32,6 +32,7 @@ import type {
   TemplateInput,
 } from '@/lib/medical/types';
 import type { TextSamples } from '@/lib/medical/autocompletar';
+import type { PushSubscriptionRecord } from '@/lib/integraciones';
 import type { InstantRange, NewPost, NewStaff, Repository, StaffChange, StoredFile } from './repository';
 
 const CLINICAL_BUCKET = 'clinical-files';
@@ -43,7 +44,12 @@ function sb(): SupabaseClient {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) throw new HttpError(503, 'La base de datos no está configurada.');
-  client = createClient(url, key, { auth: { autoRefreshToken: false, persistSession: false } });
+  client = createClient(url, key, {
+    auth: { autoRefreshToken: false, persistSession: false },
+    // Next 14 guarda para siempre las consultas GET de las rutas de la API en su caché de datos, aunque la ruta sea
+    // dinámica: la agenda, los pacientes y los servicios se verían viejos. Toda consulta a la base va sin caché.
+    global: { fetch: (input, init) => fetch(input, { ...init, cache: 'no-store' }) },
+  });
   return client;
 }
 
@@ -66,6 +72,17 @@ function staffSchemaError<E extends { code?: string; message?: string } | null>(
   return error;
 }
 
+/** Tablas de Google Calendar y avisos aún sin crear: mensaje que dice qué ejecutar. */
+function settingsData<T>(result: { data: T | null; error: { code?: string; message?: string } | null }): T {
+  if (result.error && ['42P01', 'PGRST205'].includes(result.error.code ?? '')) {
+    throw new HttpError(
+      503,
+      'Falta actualizar la base para Google Calendar y los avisos: ejecuta supabase/migraciones/2026-12-11-google-y-avisos.sql en Supabase.'
+    );
+  }
+  return data(result);
+}
+
 function toStaff(row: any): StaffUser {
   return {
     id: row.id,
@@ -81,6 +98,18 @@ function toStaff(row: any): StaffUser {
 }
 
 const withoutHash = ({ passwordHash: _hash, ...member }: StaffUser): StaffMember => member;
+
+function toPushSubscription(row: any): PushSubscriptionRecord {
+  return {
+    id: row.id,
+    staffId: row.staff_id,
+    endpoint: row.endpoint,
+    p256dh: row.p256dh,
+    auth: row.auth,
+    device: row.device ?? null,
+    createdAt: row.created_at,
+  };
+}
 
 function data<T>(result: { data: T | null; error: { code?: string; message?: string } | null }): T {
   if (result.error) throw dbError(result.error);
@@ -413,6 +442,52 @@ export class SupabaseRepository implements Repository {
 
   async touchStaffLogin(id: string): Promise<void> {
     await sb().from('staff_users').update({ last_login_at: new Date().toISOString() }).eq('id', id);
+  }
+
+  // --- Ajustes
+  async getSetting<T = unknown>(key: string): Promise<T | null> {
+    const row = settingsData(await sb().from('clinic_settings').select('value').eq('key', key).maybeSingle()) as any;
+    return row ? (row.value as T) : null;
+  }
+
+  async saveSetting(key: string, value: unknown): Promise<void> {
+    settingsData(await sb().from('clinic_settings').upsert({ key, value, updated_at: new Date().toISOString() }, { onConflict: 'key' }));
+  }
+
+  async deleteSetting(key: string): Promise<void> {
+    settingsData(await sb().from('clinic_settings').delete().eq('key', key));
+  }
+
+  async initSetting<T>(key: string, value: T): Promise<T> {
+    settingsData(await sb().from('clinic_settings').upsert({ key, value }, { onConflict: 'key', ignoreDuplicates: true }));
+    return (await this.getSetting<T>(key)) ?? value;
+  }
+
+  // --- Avisos (Web Push)
+  async listPushSubscriptions(staffId?: string): Promise<PushSubscriptionRecord[]> {
+    let query = sb().from('push_subscriptions').select('*').order('created_at');
+    if (staffId) query = query.eq('staff_id', staffId);
+    return (settingsData(await query) as any[]).map(toPushSubscription);
+  }
+
+  async savePushSubscription(input: Omit<PushSubscriptionRecord, 'id' | 'createdAt'>): Promise<PushSubscriptionRecord> {
+    const row = settingsData(
+      await sb()
+        .from('push_subscriptions')
+        .upsert(
+          { staff_id: input.staffId, endpoint: input.endpoint, p256dh: input.p256dh, auth: input.auth, device: input.device },
+          { onConflict: 'endpoint' }
+        )
+        .select('*')
+        .single()
+    );
+    return toPushSubscription(row);
+  }
+
+  async deletePushSubscription(endpoint: string, staffId?: string): Promise<boolean> {
+    let query = sb().from('push_subscriptions').delete().eq('endpoint', endpoint);
+    if (staffId) query = query.eq('staff_id', staffId);
+    return (settingsData(await query.select('id')) as any[]).length > 0;
   }
 
   // --- Servicios

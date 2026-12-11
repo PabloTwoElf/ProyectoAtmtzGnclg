@@ -44,6 +44,13 @@ export function setSessionCookie(response: NextResponse, request: NextRequest, t
   return response;
 }
 
+/** Dirección pública con la que entró la petición (detrás del proxy de Vercel). */
+export function originOf(request: NextRequest): string {
+  const host = request.headers.get('x-forwarded-host') ?? request.headers.get('host') ?? request.nextUrl.host;
+  const proto = request.headers.get('x-forwarded-proto')?.split(',')[0].trim() ?? request.nextUrl.protocol.replace(':', '');
+  return `${proto}://${host}`;
+}
+
 /** Los cambios (POST/PATCH/DELETE) solo se aceptan desde la propia web. */
 function sameOrigin(request: NextRequest): boolean {
   const origin = request.headers.get('origin');

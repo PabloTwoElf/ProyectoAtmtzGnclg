@@ -256,6 +256,43 @@ export function Checkbox({ label, checked, onChange, hint }: { label: ReactNode;
   );
 }
 
+/** Interruptor de encendido/apagado con su explicación al lado. */
+export function Switch({
+  label,
+  hint,
+  checked,
+  onChange,
+  disabled,
+}: {
+  label: ReactNode;
+  hint?: ReactNode;
+  checked: boolean;
+  onChange: (value: boolean) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <label className={cx('flex items-start justify-between gap-4 text-sm', disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer')}>
+      <span className="min-w-0">
+        <span className="font-medium text-slate-800 dark:text-slate-100">{label}</span>
+        {hint && <span className="mt-0.5 block text-xs text-slate-500 dark:text-slate-400">{hint}</span>}
+      </span>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        disabled={disabled}
+        onClick={() => onChange(!checked)}
+        className={cx(
+          'relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-500/30',
+          checked ? 'bg-brand-600 dark:bg-brand-500' : 'bg-slate-300 dark:bg-slate-700'
+        )}
+      >
+        <span className={cx('inline-block h-5 w-5 rounded-full bg-white shadow transition-transform', checked ? 'translate-x-[22px]' : 'translate-x-0.5')} />
+      </button>
+    </label>
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Etiquetas, avisos y estados
 // ---------------------------------------------------------------------------

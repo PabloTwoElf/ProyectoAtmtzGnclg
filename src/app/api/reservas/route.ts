@@ -1,5 +1,6 @@
 import { quickBookingSchema } from '@/lib/validation';
 import { createWebBooking } from '@/server/agenda';
+import { alCambiarCita } from '@/server/integraciones';
 import { clientIp, json, parseJson, publicRoute, rateLimit } from '@/server/http';
 
 export const dynamic = 'force-dynamic';
@@ -19,6 +20,8 @@ export const POST = publicRoute(
     }
     const input = await parseJson(request, quickBookingSchema);
     const { appointment, service } = await createWebBooking(repo, input);
+    // A Google Calendar del doctor y aviso al instante a los dispositivos del equipo
+    await alCambiarCita(repo, appointment, { avisar: true });
     return json(
       {
         appointment: {

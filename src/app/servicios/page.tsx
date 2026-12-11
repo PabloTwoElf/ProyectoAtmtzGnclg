@@ -1,53 +1,66 @@
 import Link from 'next/link';
 
 export default function ServiciosPage() {
+  // Los mismos cinco servicios que se reservan en línea (tabla services de Supabase)
   const services = [
     {
-      title: 'Consulta Ginecológica General',
-      description: 'Evaluación completa de la salud ginecológica, incluyendo examen físico, historia clínica detallada y orientación sobre salud reproductiva.',
+      title: 'Control Prenatal: Embarazo Normal y de Alto Riesgo',
+      description: 'Seguimiento especializado del embarazo normal y del embarazo de alto riesgo, para garantizar la salud de la madre y el bebé.',
       duration: '30 minutos',
-      price: '$50',
-      includes: [
-        'Examen físico completo',
-        'Historia clínica detallada',
-        'Orientación preventiva',
-        'Plan de tratamiento personalizado',
-      ],
-    },
-    {
-      title: 'Control Prenatal',
-      description: 'Seguimiento especializado durante el embarazo para garantizar la salud de la madre y el bebé.',
-      duration: '45 minutos',
       price: '$75',
       includes: [
         'Evaluación del desarrollo fetal',
         'Monitoreo de signos vitales',
         'Orientación nutricional',
-        'Detección de complicaciones',
+        'Detección y manejo de complicaciones',
       ],
     },
     {
-      title: 'Ecografía Ginecológica/Obstétrica',
-      description: 'Estudios de imagen especializados para evaluación ginecológica o seguimiento del embarazo.',
+      title: 'Consulta Ginecológica',
+      description: 'Evaluación completa de la salud ginecológica, incluyendo examen físico, historia clínica detallada y orientación sobre salud reproductiva.',
       duration: '30 minutos',
-      price: '$60',
+      price: '$50',
       includes: [
-        'Ecografía de alta resolución',
-        'Informe detallado',
-        'Imágenes digitales',
-        'Interpretación especializada',
+        'Examen físico completo',
+        'Control preventivo de mama',
+        'Menopausia y planificación familiar',
+        'Plan de tratamiento personalizado',
       ],
     },
     {
-      title: 'Papanicolaou (Citología Cervical)',
-      description: 'Examen de detección temprana de cáncer cervical y otras alteraciones celulares.',
-      duration: '20 minutos',
+      title: 'Papanicolaou y Colposcopía',
+      description: 'Detección temprana del cáncer de cuello uterino y de otras alteraciones celulares.',
+      duration: '30 minutos',
       price: '$40',
       includes: [
         'Toma de muestra cervical',
+        'Colposcopía',
         'Análisis de laboratorio',
-        'Resultados en 7-10 días',
         'Consulta de resultados',
+      ],
+    },
+    {
+      title: 'Cirugía Ginecológica',
+      description: 'Valoración y planificación de la cirugía ginecológica, con convenios con hospitales privados en Ambato.',
+      duration: '30 minutos',
+      price: 'Según valoración',
+      includes: [
+        'Valoración prequirúrgica',
+        'Miomatosis uterina',
+        'Plan quirúrgico personalizado',
+        'Seguimiento después de la cirugía',
+      ],
+    },
+    {
+      title: 'Valoración para Parto y Cesárea',
+      description: 'Planificación del parto normal o de la cesárea humanizada, en la que tu pareja o un familiar puede acompañarte.',
+      duration: '30 minutos',
+      price: '$50',
+      includes: [
+        'Valoración de la vía del parto',
+        'Parto normal',
+        'Cesárea humanizada',
+        'Convenios con hospitales privados',
       ],
     },
   ];

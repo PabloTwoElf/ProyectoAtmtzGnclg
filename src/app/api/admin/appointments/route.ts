@@ -1,6 +1,7 @@
 import { adminAppointmentSchema } from '@/lib/medical/schemas';
 import { createStaffAppointment, emptyPatient } from '@/server/agenda';
 import { json, parseJson, staffRoute } from '@/server/http';
+import { alCambiarCita } from '@/server/integraciones';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -25,5 +26,6 @@ export const POST = staffRoute(async ({ request, repo }) => {
     status: input.status,
     force: input.force,
   });
+  await alCambiarCita(repo, appointment);
   return json({ appointment }, 201);
 });

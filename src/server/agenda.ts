@@ -8,6 +8,7 @@ import { clinicDateOf, dayRange } from '@/lib/schedule';
 import { normalizeEcPhone } from '@/lib/phone';
 import type { AgendaItem, AppointmentStatus, PatientInput } from '@/lib/medical/types';
 import { logger } from '@/lib/logger';
+import { googleBusy } from './google/calendar';
 
 /** Máximo de citas futuras activas por cédula desde la web (frena reservas basura). */
 const MAX_ACTIVE_PER_PATIENT = 2;
@@ -15,8 +16,10 @@ const MAX_ACTIVE_PER_PATIENT = 2;
 export async function availableSlots(repo: Repository, date: string, serviceId: string, forStaff = false): Promise<string[]> {
   const service = await repo.getService(serviceId);
   if (!service || (!forStaff && !service.isActive)) return [];
-  const busy = await repo.busyRanges(dayRange(date));
-  return computeSlots({ date, durationMinutes: service.durationMinutes, busy, nowMs: Date.now(), forStaff });
+  // Para la web también cuentan los eventos propios del doctor en Google Calendar (si lo conectó)
+  const range = dayRange(date);
+  const [busy, google] = await Promise.all([repo.busyRanges(range), forStaff ? [] : googleBusy(repo, range)]);
+  return computeSlots({ date, durationMinutes: service.durationMinutes, busy: [...busy, ...google], nowMs: Date.now(), forStaff });
 }
 
 export interface WebBookingInput {
@@ -119,13 +122,17 @@ export async function createStaffAppointment(
   const start = Date.parse(input.startAt);
   const end = start + service.durationMinutes * 60000;
   if (!input.force) {
-    const busy = await repo.busyRanges({ from: new Date(start).toISOString(), to: new Date(end).toISOString() });
-    const clash = busy.find((range) => start < range.end && end > range.start);
+    const range = { from: new Date(start).toISOString(), to: new Date(end).toISOString() };
+    const [busy, google] = await Promise.all([repo.busyRanges(range), googleBusy(repo, range)]);
+    const clash = busy.find((r) => start < r.end && end > r.start);
     if (clash) {
       throw conflict(
         clash.kind === 'bloqueo' ? 'Ese horario está bloqueado.' : 'Ese horario se cruza con otra cita.',
         { overlap: clash.kind }
       );
+    }
+    if (google.some((r) => start < r.end && end > r.start)) {
+      throw conflict('Ese horario está ocupado en tu Google Calendar.', { overlap: 'google' });
     }
   }
 

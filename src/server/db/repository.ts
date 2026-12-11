@@ -34,6 +34,7 @@ import type {
   TemplateInput,
 } from '@/lib/medical/types';
 import type { TextSamples } from '@/lib/medical/autocompletar';
+import type { PushSubscriptionRecord } from '@/lib/integraciones';
 
 export interface InstantRange {
   from: string;
@@ -77,6 +78,19 @@ export interface Repository {
   createStaff(input: NewStaff): Promise<StaffMember>;
   updateStaff(id: string, change: StaffChange): Promise<StaffMember | null>;
   touchStaffLogin(id: string): Promise<void>;
+
+  // Ajustes del consultorio (clave → JSON): Google Calendar, etc.
+  getSetting<T = unknown>(key: string): Promise<T | null>;
+  saveSetting(key: string, value: unknown): Promise<void>;
+  /** Lo guarda solo si aún no existe (sin carreras) y devuelve el valor que quedó guardado. */
+  initSetting<T>(key: string, value: T): Promise<T>;
+  deleteSetting(key: string): Promise<void>;
+
+  // Dispositivos que reciben avisos (Web Push)
+  listPushSubscriptions(staffId?: string): Promise<PushSubscriptionRecord[]>;
+  /** Mismo endpoint → se actualiza (el navegador renovó las claves o cambió de usuario). */
+  savePushSubscription(input: Omit<PushSubscriptionRecord, 'id' | 'createdAt'>): Promise<PushSubscriptionRecord>;
+  deletePushSubscription(endpoint: string, staffId?: string): Promise<boolean>;
 
   // Servicios
   listServices(options?: { includeInactive?: boolean }): Promise<Service[]>;

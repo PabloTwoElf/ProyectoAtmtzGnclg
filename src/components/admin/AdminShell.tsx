@@ -22,6 +22,7 @@ import {
   Moon,
   Pill,
   Receipt,
+  Settings,
   ShieldCheck,
   Sun,
   Users,
@@ -47,6 +48,7 @@ const NAV = [
   { href: '/admin/facturacion', label: 'Facturación', icon: Receipt },
   { href: '/admin/publicaciones', label: 'Publicaciones', icon: Megaphone },
   { href: '/admin/equipo', label: 'Equipo', icon: ShieldCheck },
+  { href: '/admin/ajustes', label: 'Ajustes', icon: Settings },
 ];
 
 /** Cada rol ve en el menú solo las secciones que puede usar. */
